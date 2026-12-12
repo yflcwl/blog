@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    # 端口、数据库名、用户名、密码请按你的 MySQL 容器填写
+    url: jdbc:mysql://localhost:3306/blog
+    username: ""
+    password: ""

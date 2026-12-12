@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: ${BLOG_DB_URL}
+    username: ${BLOG_DB_USERNAME}
+    password: ${BLOG_DB_PASSWORD}
+
+blog:
+  admin:
+    password: ${BLOG_ADMIN_PASSWORD}
+  jwt:
+    secret: ${BLOG_JWT_SECRET}

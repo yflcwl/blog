@@ -1,0 +1,8 @@
+target/
+node_modules/
+blog-web/dist/
+.idea/
+*.iml
+uploads/
+.env
+.DS_Store
