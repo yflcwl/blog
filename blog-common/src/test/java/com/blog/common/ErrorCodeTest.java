@@ -11,6 +11,7 @@ class ErrorCodeTest {
     void eachErrorBelongsToItsSegmentWithMatchingHttpStatus() {
         assertError(ErrorCode.PARAM_INVALID, 1000, 400);
         assertError(ErrorCode.UNAUTHENTICATED, 2000, 401);
+        assertError(ErrorCode.TOO_MANY_ATTEMPTS, 2001, 429);
         assertError(ErrorCode.NOT_FOUND, 3000, 404);
         assertError(ErrorCode.CONFLICT, 4000, 409);
         assertError(ErrorCode.INTERNAL_ERROR, 5000, 500);
