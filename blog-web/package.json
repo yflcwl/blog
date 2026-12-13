@@ -1,0 +1,35 @@
+{
+  "name": "blog-web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@unocss/preset-wind3": "66.14.0",
+    "@unocss/reset": "66.14.0",
+    "@unocss/vite": "66.14.0",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
+    "pinia": "4.1.0",
+    "unocss": "66.14.0",
+    "vue": "3.5.47",
+    "vue-router": "5.7.1"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "22.20.8",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vue/test-utils": "2.6.0",
+    "jsdom": "31.2.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.1"
+  }
+}
