@@ -14,8 +14,8 @@ const getPostsMock = vi.mocked(getPosts)
 const post: PostSummary = {
   id: '1',
   slug: 'first',
-  title: '海盐冰川配色手记',
-  excerpt: '浅色磨砂玻璃与海盐冰川的摘要',
+  title: '浅色毛玻璃配色手记',
+  excerpt: '浅色磨砂玻璃的配色摘要',
   categoryName: null,
   readMinutes: 6,
   likes: 0,
@@ -90,8 +90,8 @@ describe('搜索弹窗', () => {
     await flushPromises()
     expect(getPostsMock).toHaveBeenCalledTimes(1)
 
-    await typeKeyword('冰川')
-    expect(searchPostsMock).toHaveBeenCalledWith('冰川')
+    await typeKeyword('玻璃')
+    expect(searchPostsMock).toHaveBeenCalledWith('玻璃')
   })
 
   it('结果中高亮关键词', async () => {
@@ -99,11 +99,11 @@ describe('搜索弹窗', () => {
     const wrapper = mountModal()
 
     modal.open()
-    await typeKeyword('冰川')
+    await typeKeyword('玻璃')
 
     const marks = wrapper.findAll('mark.search-hl')
     expect(marks).toHaveLength(2)
-    expect(marks[0].text()).toBe('冰川')
+    expect(marks[0].text()).toBe('玻璃')
   })
 
   it('点击结果后关闭弹窗，并通知外层打开这篇文章', async () => {
@@ -111,7 +111,7 @@ describe('搜索弹窗', () => {
     const wrapper = mountModal()
 
     modal.open()
-    await typeKeyword('冰川')
+    await typeKeyword('玻璃')
     await wrapper.find('[data-search-result]').trigger('click')
 
     expect(wrapper.emitted('select')).toEqual([[post]])
@@ -134,7 +134,7 @@ describe('搜索弹窗', () => {
     const wrapper = mountModal()
 
     modal.open()
-    await typeKeyword('冰川')
+    await typeKeyword('玻璃')
 
     expect(wrapper.text()).toContain('搜索失败')
   })

@@ -7,7 +7,7 @@ describe('搜索结果的关键词高亮', () => {
   })
 
   it('给命中的部分加上高亮标记，不区分大小写', () => {
-    expect(highlightMatches('海盐冰川配色手记', '冰川')).toBe('海盐<mark class="search-hl">冰川</mark>配色手记')
+    expect(highlightMatches('浅色毛玻璃配色手记', '玻璃')).toBe('浅色毛<mark class="search-hl">玻璃</mark>配色手记')
     expect(highlightMatches('TypeScript', 'typescript')).toBe('<mark class="search-hl">TypeScript</mark>')
   })
 

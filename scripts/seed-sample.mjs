@@ -32,8 +32,8 @@ const code = (lang, text) => '```' + lang + '\n' + text + '\n```'
 
 const posts = [
   {
-    slug: 'seasalt-glacier-notes', category: '设计', featured: true, tags: '毛玻璃, 海盐冰川, 浅色美学', date: '2026-12-06',
-    title: '海盐冰川配色手记：浅色毛玻璃如何兼顾通透与可读性',
+    slug: 'frosted-glass-palette', category: '设计', featured: true, tags: '毛玻璃, 浅色美学', date: '2026-12-06',
+    title: '浅色毛玻璃配色手记：如何兼顾通透与可读性',
     excerpt: '纯蓝色界面容易显得单调，而将荧光蓝与蒂芙尼蓝以 70/20/10 的比例融入浅色磨砂玻璃，既保留清澈的呼吸感，又让长文阅读毫不费力。',
     content: `## 为什么浅色毛玻璃需要“双色光晕”
 
@@ -109,12 +109,12 @@ ${code('js', "const headings = document.querySelectorAll('.prose-glacier h2');\n
 ${code('js', 'function openArticle(id) {\n  state.previousTab = state.activeTab;\n  state.activeTab = "article";\n  state.currentArticleId = id;\n  renderApp();\n  window.scrollTo({ top: 0, behavior: "smooth" });\n}')}`,
   },
   {
-    slug: 'winter-seaside-walk', category: '随笔', tags: '慢生活, 海盐冰川, 日常', date: '2025-12-14',
+    slug: 'winter-seaside-walk', category: '随笔', tags: '慢生活, 日常', date: '2025-12-14',
     title: '冬日海边散步与一杯微咸的海盐拿铁',
     excerpt: '十二月的海风比想象中清澈，没有夏日的喧闹人群，只有浅蓝色的天际线和缓慢退去的潮水。记录一个彻底放空的周末午后。',
     content: `## 冬天的海比夏天更像一面镜子
 
-午后两点走到栈道尽头，阳光斜斜地洒在海面上，近处的海水泛着淡淡的蒂芙尼青，远处则融入清亮的浅蓝天空。这也是我给这个博客取名“海盐冰川”的灵感来源。
+午后两点走到栈道尽头，阳光斜斜地洒在海面上，近处的海水泛着淡淡的蒂芙尼青，远处则融入清亮的浅蓝天空。这也是我搭建这个博客时最初的视觉灵感来源。
 
 ## 给生活留出一点“无用”的空白
 
@@ -132,7 +132,7 @@ ${code('js', 'function openArticle(id) {\n  state.previousTab = state.activeTab;
 
 ## 新年的三个小约定
 
-第一，保持每月至少写两篇认真打磨的长文；第二，多读纸质书，少刷碎片化的信息流；第三，继续把这座海盐冰川数字花园照顾得干净、温暖、常青。`,
+第一，保持每月至少写两篇认真打磨的长文；第二，多读纸质书，少刷碎片化的信息流；第三，继续把这座数字花园照顾得干净、温暖、常青。`,
   },
 ]
 
