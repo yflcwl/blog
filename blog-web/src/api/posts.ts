@@ -14,12 +14,11 @@ export interface PostSummary {
   tags: string[]
 }
 
-/** 上一篇、下一篇和归档中使用的文章简要信息。 */
+/** 上一篇、下一篇使用的文章简要信息。 */
 export interface PostBrief {
   id: string
   slug: string
   title: string
-  publishedAt: string | null
 }
 
 export interface PostDetail extends PostSummary {

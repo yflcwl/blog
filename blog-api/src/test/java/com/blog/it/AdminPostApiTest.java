@@ -81,6 +81,36 @@ class AdminPostApiTest extends IntegrationTestBase {
     }
 
     @Test
+    void tagOrderDoesNotMakePublishedPostLookChanged() throws Exception {
+        String id = createPost();
+        // 保存顺序是 zeta 在前，查询标签时按名称排序是 alpha 在前
+        saveDraft(id, draft("多标签", "tag-order", "正文", "zeta, alpha"));
+        adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null).andExpect(status().isOk());
+
+        adminRequest(HttpMethod.GET, "/api/admin/posts", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].state").value("PUBLISHED"));
+    }
+
+    @Test
+    void draftCanMarkPostAsFeatured() throws Exception {
+        String id = createPost();
+        Map<String, Object> draft = draft("置顶文章", "featured-post", "正文", "");
+        draft.put("featured", true);
+        saveDraft(id, draft);
+
+        adminRequest(HttpMethod.GET, "/api/admin/posts/" + id + "/draft", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.featured").value(true));
+
+        adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].featured").value(true));
+    }
+
+    @Test
     void savingDraftDoesNotChangePublishedContent() throws Exception {
         String id = createPost();
         saveDraft(id, draft("原标题", "slug-draft", "原正文", ""));

@@ -212,7 +212,7 @@ blog-web（独立，通过 /api 访问 blog-api）
 |---|---|---|
 | GET | /api/posts | 文章分页，可按分类、标签筛选 |
 | GET | /api/posts/{slug} | 文章详情，包含上一篇和下一篇 |
-| GET | /api/archive | 按年、月分组的文章列表 |
+| GET | /api/archive | 按年、月分组的文章列表，每篇带发布时间和分类名称 |
 | GET | /api/categories | 分类列表 |
 | GET | /api/tags | 标签列表及文章数 |
 | GET | /api/search?q=关键词 | 搜索标题、摘要、标签 |
@@ -228,7 +228,7 @@ blog-web（独立，通过 /api 访问 blog-api）
 | POST | /api/admin/auth/login | 登录，返回令牌 |
 | POST | /api/admin/auth/logout | 退出，使令牌失效 |
 | GET、POST | /api/admin/posts | 文章列表、新建文章 |
-| GET、PUT | /api/admin/posts/{id}/draft | 读取工作副本、保存工作副本（手动保存和自动保存共用） |
+| GET、PUT | /api/admin/posts/{id}/draft | 读取工作副本、保存工作副本（手动保存和自动保存共用）。保存时可以设置是否置顶，发布后生效 |
 | POST | /api/admin/posts/{id}/publish | 发布：把工作副本复制到文章表 |
 | DELETE | /api/admin/posts/{id} | 删除文章 |
 | POST | /api/admin/uploads | 上传图片，返回图片地址 |

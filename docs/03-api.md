@@ -30,14 +30,14 @@ curl -s -X POST http://localhost:8080/api/admin/posts \
 # 保存工作副本，把 上一步返回的编号 填进地址
 curl -s -X PUT http://localhost:8080/api/admin/posts/上一步返回的编号/draft \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"第一篇","slug":"first-post","excerpt":"摘要","contentMd":"# 标题\n\n正文","tags":"Java, 随笔"}'
+  -d '{"title":"第一篇","slug":"first-post","excerpt":"摘要","contentMd":"# 标题\n\n正文","tags":"Java, 随笔","featured":false,"categoryId":"分类编号"}'
 
 # 发布
 curl -s -X POST http://localhost:8080/api/admin/posts/上一步返回的编号/publish \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-保存工作副本后、发布之前，读者访问不到这篇文章。
+保存工作副本后、发布之前，读者访问不到这篇文章。`featured` 为 `true` 时发布后置顶，`categoryId` 可以不填。
 
 ## 3. 查看
 

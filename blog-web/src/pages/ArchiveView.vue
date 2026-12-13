@@ -44,6 +44,12 @@
                 {{ post.title }}
               </span>
             </span>
+            <span
+              v-if="post.categoryName"
+              class="text-xs px-2.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F5257] self-start sm:self-auto shrink-0"
+            >
+              {{ post.categoryName }}
+            </span>
           </RouterLink>
         </div>
       </div>

@@ -63,10 +63,7 @@ public class PostQueryService {
             return List.of();
         }
         List<Long> postIds = posts.stream().map(Post::getId).toList();
-        Map<Long, String> categoryNames = new HashMap<>();
-        for (Category category : categoryMapper.selectList(null)) {
-            categoryNames.put(category.getId(), category.getName());
-        }
+        Map<Long, String> categoryNames = CategoryNames.byId(categoryMapper);
         Map<Long, List<String>> tagsByPost = new HashMap<>();
         for (PostTagName tagName : tagMapper.selectNamesByPostIds(postIds)) {
             tagsByPost.computeIfAbsent(tagName.getPostId(), id -> new ArrayList<>()).add(tagName.getName());
@@ -115,6 +112,6 @@ public class PostQueryService {
     }
 
     private static PostBrief toBrief(Post post) {
-        return new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle(), post.getPublishedAt());
+        return new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle());
     }
 }

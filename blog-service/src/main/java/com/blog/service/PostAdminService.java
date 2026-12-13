@@ -99,6 +99,7 @@ public class PostAdminService {
         draft.setContentMd(request.contentMd());
         draft.setCategoryId(findCategoryId(request.categoryId()));
         draft.setTags(String.join(", ", request.tagNames()));
+        draft.setFeatured(request.featured());
         draft.setUpdatedAt(LocalDateTime.now());
         postDraftMapper.updateById(draft);
         return toResponse(draft);
@@ -144,8 +145,13 @@ public class PostAdminService {
                 && Objects.equals(post.getCategoryId(), draft.getCategoryId())
                 && Objects.equals(post.getFeatured(), draft.getFeatured())
                 && Objects.equals(post.getSlug(), effectiveSlug(post, draft))
-                && publishedTags.equals(draftTagNames(draft));
+                && sameTags(publishedTags, draftTagNames(draft));
         return unchanged ? PostState.PUBLISHED : PostState.PUBLISHED_WITH_CHANGES;
+    }
+
+    /** 两组标签是否相同，不看顺序。查询已发布文章的标签时按名称排序，与保存时的顺序不同。 */
+    static boolean sameTags(List<String> first, List<String> second) {
+        return first.size() == second.size() && first.containsAll(second);
     }
 
     /** 工作副本中的地址名为空时，发布后的地址名是文章编号。 */

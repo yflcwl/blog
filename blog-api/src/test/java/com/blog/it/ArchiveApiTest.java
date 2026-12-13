@@ -1,6 +1,8 @@
 package com.blog.it;
 
+import com.blog.data.entity.Category;
 import com.blog.data.entity.Post;
+import com.blog.data.mapper.CategoryMapper;
 import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ class ArchiveApiTest extends IntegrationTestBase {
     @Autowired MockMvc mockMvc;
     @Autowired PostMapper postMapper;
     @Autowired PostTagMapper postTagMapper;
+    @Autowired CategoryMapper categoryMapper;
 
     @Test
     void groupsPostsByYearThenMonthNewestFirst() throws Exception {
@@ -41,6 +44,19 @@ class ArchiveApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data[0].months[1].posts[1].slug").value("early"))
                 .andExpect(jsonPath("$.data[1].year").value(2025))
                 .andExpect(jsonPath("$.data[1].months[0].posts[0].slug").value(old.getSlug()));
+    }
+
+    @Test
+    void postsIncludeCategoryNameAndPublishDate() throws Exception {
+        Category category = TestData.category(categoryMapper, "Java", "java", 0);
+        Post post = publishAt("with-category", LocalDateTime.of(2026, 3, 8, 10, 0));
+        post.setCategoryId(category.getId());
+        postMapper.updateById(post);
+
+        mockMvc.perform(get("/api/archive"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].months[0].posts[0].categoryName").value("Java"))
+                .andExpect(jsonPath("$.data[0].months[0].posts[0].publishedAt").value(org.hamcrest.Matchers.startsWith("2026-03-08T")));
     }
 
     @Test

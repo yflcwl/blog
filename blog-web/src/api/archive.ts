@@ -1,9 +1,17 @@
 import { http } from './http'
-import type { PostBrief } from './posts'
+
+/** 归档中的一篇文章。 */
+export interface ArchivePost {
+  id: string
+  slug: string
+  title: string
+  publishedAt: string | null
+  categoryName: string | null
+}
 
 export interface ArchiveMonth {
   month: number
-  posts: PostBrief[]
+  posts: ArchivePost[]
 }
 
 export interface ArchiveYear {
