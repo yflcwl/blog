@@ -181,7 +181,7 @@ blog-web（独立，通过 /api 访问 blog-api）
 | 表 | 字段 | 说明 |
 |---|---|---|
 | category | id、name、slug、sort | 分类 |
-| tag | id、name、slug | 标签 |
+| tag | id、name | 标签。筛选时直接使用标签名称，所以没有地址名字段 |
 | post_tag | post_id、tag_id | 文章与标签的关联，联合主键 |
 | post_like | post_id、client_id | 点赞记录，联合唯一，用于防止重复点赞 |
 | admin_user | id、username、password_hash | 后台账号 |

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.data.mapper.PostMapper">
+
+    <!-- 逻辑删除条件需要手写，因为这条 SQL 不经过 MyBatis-Plus 的自动拼接 -->
+    <select id="selectPublishedPage" resultType="com.blog.data.entity.Post">
+        SELECT p.*
+        FROM post p
+        <where>
+            p.published_at IS NOT NULL
+            AND p.deleted = 0
+            <if test="categoryId != null">
+                AND p.category_id = #{categoryId}
+            </if>
+            <if test="tagId != null">
+                AND p.id IN (SELECT pt.post_id FROM post_tag pt WHERE pt.tag_id = #{tagId})
+            </if>
+        </where>
+        ORDER BY p.featured DESC, p.published_at DESC, p.id DESC
+    </select>
+</mapper>

@@ -148,7 +148,7 @@ D:/JavaProject/blog
 
 **任务 2.2 集成测试基类**
 - 文件：`blog-api/pom.xml`、`blog-api/src/test/java/com/blog/it/IntegrationTestBase.java`、`FlywayMigrationTest.java`
-- 做法：`blog-api` 的测试依赖加入 `spring-boot-starter-test`、`spring-boot-testcontainers` 和 Testcontainers 的 MySQL 模块。基类启动一个临时 MySQL，版本与你的容器相同，每次测试类运行前执行迁移脚本。安装后先核对 Testcontainers 2 中 MySQL 容器的依赖坐标和类名，再写代码。
+- 做法：`blog-api` 的测试依赖加入 `spring-boot-starter-webmvc-test`（Spring Boot 4 的 `@AutoConfigureMockMvc` 在这个 starter 带的模块中，包名是 `org.springframework.boot.webmvc.test.autoconfigure`）、`spring-boot-testcontainers` 和 `org.testcontainers:testcontainers-mysql`。容器类是 `org.testcontainers.mysql.MySQLContainer`，镜像为 `mysql:8.0.45`。容器在基类的静态初始化中启动一次并全程共用；不能使用 Testcontainers 的 JUnit 扩展，它会在每个测试类结束后停掉容器。基类在每个测试前清空全部表。
 - 验证：`FlywayMigrationTest` 通过，它查询系统表确认七张表存在。
 
 **任务 2.3 实体**
@@ -177,7 +177,7 @@ D:/JavaProject/blog
 
 **任务 3.2 文章分页**
 - 文件：`blog-service/src/main/java/com/blog/service/PostQueryService.java`、`blog-api/src/main/java/com/blog/api/controller/PostController.java` 及测试
-- 做法：`GET /api/posts`，可按分类地址名、标签地址名筛选。返回的字段包含阅读时长（按设计文档第 5 节的规则计算）。页码或每页条数不是正整数、每页条数超过 100 时返回 400。
+- 做法：`GET /api/posts`，可按分类地址名、标签名称筛选。返回的字段包含阅读时长（按设计文档第 5 节的规则计算）。页码或每页条数不是正整数、每页条数超过 100 时返回 400。
 - 验证：测试覆盖：未发布和已删除的文章不出现；置顶文章在最前；按分类筛选、按标签筛选各自正确；页码超出范围时 `list` 为空且 `total` 正确；非法参数返回 400。
 
 **任务 3.3 文章详情**

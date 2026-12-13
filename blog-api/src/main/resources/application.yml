@@ -8,6 +8,9 @@ spring:
   profiles:
     default: dev
 
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+
 blog:
   # 站点信息，显示在页面上的站名、作者名和关于页中。留空时页面不显示对应内容。
   site:

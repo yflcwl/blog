@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.data.mapper.TagMapper">
+
+    <select id="selectTagCounts" resultType="com.blog.data.projection.TagCount">
+        SELECT t.id, t.name, COUNT(*) AS count
+        FROM tag t
+        JOIN post_tag pt ON pt.tag_id = t.id
+        JOIN post p ON p.id = pt.post_id AND p.published_at IS NOT NULL AND p.deleted = 0
+        GROUP BY t.id, t.name
+        ORDER BY count DESC, t.name
+    </select>
+</mapper>
