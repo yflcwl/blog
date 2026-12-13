@@ -1,5 +1,4 @@
 // 本机核对页面用的样例数据（在项目根目录执行 node scripts/seed-sample.mjs，后端需已启动）：定稿原型中的 6 篇文章和 3 个分类，另加 6 篇短文用来核对翻页。
-// 用法：node blog-seed.mjs   （后端需已启动）
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
