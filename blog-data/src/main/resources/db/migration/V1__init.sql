@@ -29,6 +29,7 @@ CREATE TABLE post_draft (
     slug        VARCHAR(120) NOT NULL,
     category_id BIGINT       NULL,
     tags        VARCHAR(500) NOT NULL,
+    featured    TINYINT      NOT NULL DEFAULT 0,
     updated_at  DATETIME     NOT NULL,
     PRIMARY KEY (post_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

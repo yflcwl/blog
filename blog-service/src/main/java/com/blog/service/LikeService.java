@@ -28,12 +28,7 @@ public class LikeService {
     /** 同一个浏览器标识对同一篇文章再次请求时表示取消点赞。文章未发布或不存在时报不存在。 */
     @Transactional
     public LikeResult toggle(String postId, String clientId) {
-        Long id;
-        try {
-            id = Long.valueOf(postId);
-        } catch (NumberFormatException e) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "文章不存在");
-        }
+        Long id = Ids.parse(postId);
         Post post = postMapper.selectOne(new LambdaQueryWrapper<Post>()
                 .eq(Post::getId, id)
                 .isNotNull(Post::getPublishedAt));

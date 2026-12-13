@@ -19,6 +19,7 @@ public class PostDraft {
     private Long categoryId;
     /** 标签名称，逗号分隔。 */
     private String tags = "";
+    private Boolean featured = false;
     private LocalDateTime updatedAt;
 
     public Long getPostId() { return postId; }
@@ -35,6 +36,8 @@ public class PostDraft {
     public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
     public String getTags() { return tags; }
     public void setTags(String tags) { this.tags = tags; }
+    public Boolean getFeatured() { return featured; }
+    public void setFeatured(Boolean featured) { this.featured = featured; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }
