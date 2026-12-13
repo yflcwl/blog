@@ -2,13 +2,16 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.blog.data.mapper.PostMapper">
 
-    <!-- 逻辑删除条件需要手写，因为这条 SQL 不经过 MyBatis-Plus 的自动拼接 -->
+    <!-- 逻辑删除条件需要手写，因为这些 SQL 不经过 MyBatis-Plus 的自动拼接 -->
+    <sql id="publishedCondition">
+        p.published_at IS NOT NULL AND p.deleted = 0
+    </sql>
+
     <select id="selectPublishedPage" resultType="com.blog.data.entity.Post">
         SELECT p.*
         FROM post p
         <where>
-            p.published_at IS NOT NULL
-            AND p.deleted = 0
+            <include refid="publishedCondition"/>
             <if test="categoryId != null">
                 AND p.category_id = #{categoryId}
             </if>
@@ -17,5 +20,19 @@
             </if>
         </where>
         ORDER BY p.featured DESC, p.published_at DESC, p.id DESC
+    </select>
+
+    <!-- 一篇文章带多个命中标签时会出现多行，用 DISTINCT 去重 -->
+    <select id="searchPublished" resultType="com.blog.data.entity.Post">
+        SELECT DISTINCT p.*
+        FROM post p
+        LEFT JOIN post_tag pt ON pt.post_id = p.id
+        LEFT JOIN tag t ON t.id = pt.tag_id
+        WHERE <include refid="publishedCondition"/>
+          AND (p.title LIKE CONCAT('%', #{keyword}, '%')
+               OR p.excerpt LIKE CONCAT('%', #{keyword}, '%')
+               OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY p.published_at DESC, p.id DESC
+        LIMIT #{limit}
     </select>
 </mapper>

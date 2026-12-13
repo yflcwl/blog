@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.blog.data.entity.Post;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 public interface PostMapper extends BaseMapper<Post> {
 
     /**
@@ -14,4 +16,7 @@ public interface PostMapper extends BaseMapper<Post> {
     Page<Post> selectPublishedPage(Page<Post> page,
                                   @Param("categoryId") Long categoryId,
                                   @Param("tagId") Long tagId);
+
+    /** 按关键词搜索已发布文章，匹配标题、摘要或标签名，按发布时间倒序，最多返回 limit 条。 */
+    List<Post> searchPublished(@Param("keyword") String keyword, @Param("limit") int limit);
 }

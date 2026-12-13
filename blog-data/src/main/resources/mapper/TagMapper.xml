@@ -10,4 +10,15 @@
         GROUP BY t.id, t.name
         ORDER BY count DESC, t.name
     </select>
+
+    <select id="selectNamesByPostIds" resultType="com.blog.data.projection.PostTagName">
+        SELECT pt.post_id, t.name
+        FROM post_tag pt
+        JOIN tag t ON t.id = pt.tag_id
+        WHERE pt.post_id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">
+            #{postId}
+        </foreach>
+        ORDER BY t.name
+    </select>
 </mapper>
