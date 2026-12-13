@@ -10,6 +10,7 @@ import AdminPostEditorView from '../pages/admin/PostEditorView.vue'
 import AdminPostsView from '../pages/admin/AdminPostsView.vue'
 import { isNavName } from './navState'
 import { lastListRoute } from '../stores/navigation'
+import { useAuthStore } from '../stores/auth'
 
 export type RouteName =
   | 'home'
@@ -60,6 +61,18 @@ export const router = createRouter({
   scrollBehavior(_to, _from, savedPosition) {
     return savedPosition ?? { top: 0 }
   },
+})
+
+// 后台页面需要登录。未登录时跳转到登录页；已登录访问登录页时回到文章列表。
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+  if (to.name === 'admin-login') {
+    return auth.isLoggedIn ? { name: 'admin-posts' } : true
+  }
+  if (to.meta.admin && !auth.isLoggedIn) {
+    return { name: 'admin-login', query: { redirect: to.fullPath } }
+  }
+  return true
 })
 
 router.afterEach((to) => {
