@@ -1,3 +1,50 @@
 <template>
-  <div class="view-enter"></div>
+  <LoadState
+    v-if="failure"
+    :state="failure.status === 404 ? 'empty' : 'failed'"
+    empty-text="文章不存在"
+    @retry="article.reload()"
+  />
+  <PostArticle v-else-if="post" :key="post.slug" :post="post" @return="returnToList" />
 </template>
+
+<script setup lang="ts">
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getPost } from '../api/posts'
+import LoadState from '../components/LoadState.vue'
+import PostArticle from '../components/PostArticle.vue'
+import { useFetch } from '../composables/useFetch'
+import { listReturnTarget } from '../router/navState'
+import { lastListRoute } from '../stores/navigation'
+import { useSiteStore } from '../stores/site'
+import { pageTitle } from '../utils/pageTitle'
+
+const route = useRoute()
+const router = useRouter()
+const site = useSiteStore()
+
+const slug = computed(() => String(route.params.slug))
+const article = useFetch(slug, () => getPost(slug.value))
+
+/** 地址变化后、新文章加载完成之前，上一次的结果还在，不能把它当作当前文章。 */
+const post = computed(() => (article.data.value?.slug === slug.value ? article.data.value : null))
+const failure = computed(() => (post.value ? null : article.error.value))
+
+watch(
+  [() => post.value?.title ?? '', () => site.site.name],
+  ([title, siteName]) => {
+    document.title = pageTitle(title, siteName)
+  },
+  { immediate: true },
+)
+
+function returnToList() {
+  const target = listReturnTarget(window.history.state?.back, lastListRoute.value)
+  if (target.kind === 'back') {
+    router.back()
+  } else {
+    void router.push(target.path)
+  }
+}
+</script>

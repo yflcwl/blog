@@ -38,7 +38,7 @@ public class ArchiveService {
             int month = post.getPublishedAt().getMonthValue();
             byYear.computeIfAbsent(year, y -> new LinkedHashMap<>())
                     .computeIfAbsent(month, m -> new ArrayList<>())
-                    .add(new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle()));
+                    .add(new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle(), post.getPublishedAt()));
         }
         return byYear.entrySet().stream()
                 .map(year -> new ArchiveYear(year.getKey(), year.getValue().entrySet().stream()

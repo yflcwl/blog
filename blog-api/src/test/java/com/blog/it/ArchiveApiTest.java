@@ -37,6 +37,7 @@ class ArchiveApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data[0].months[1].month").value(5))
                 .andExpect(jsonPath("$.data[0].months[1].posts[0].slug").value(late.getSlug()))
                 .andExpect(jsonPath("$.data[0].months[1].posts[0].id").value(late.getId().toString()))
+                .andExpect(jsonPath("$.data[0].months[1].posts[0].publishedAt").value(org.hamcrest.Matchers.startsWith("2026-05-20T")))
                 .andExpect(jsonPath("$.data[0].months[1].posts[1].slug").value("early"))
                 .andExpect(jsonPath("$.data[1].year").value(2025))
                 .andExpect(jsonPath("$.data[1].months[0].posts[0].slug").value(old.getSlug()));

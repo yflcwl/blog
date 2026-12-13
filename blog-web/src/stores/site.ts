@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getSite, type SiteInfo } from '../api/site'
 
-const EMPTY: SiteInfo = { name: '', author: '', about: '' }
+const EMPTY: SiteInfo = { name: '', author: '', about: '', tagline: '', intro: '' }
 
 /** 站点信息。整个应用只向后端请求一次。 */
 export const useSiteStore = defineStore('site', () => {

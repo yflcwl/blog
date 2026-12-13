@@ -115,6 +115,6 @@ public class PostQueryService {
     }
 
     private static PostBrief toBrief(Post post) {
-        return new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle());
+        return new PostBrief(String.valueOf(post.getId()), post.getSlug(), post.getTitle(), post.getPublishedAt());
     }
 }
