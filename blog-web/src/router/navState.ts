@@ -20,3 +20,18 @@ export function activeNav(route: { name: unknown }, lastListRoute: NavName | nul
   }
   return null
 }
+
+/** “返回列表”的去向。 */
+export type ListReturn = { kind: 'back' } | { kind: 'path'; path: string }
+
+/**
+ * 决定文章页的“返回列表”去哪里。
+ * back 是浏览器历史记录中的上一个站内地址：有它说明读者是从站内某个页面点进来的，回到上一页即可；
+ * 没有它说明读者是直接打开这篇文章的（例如来自搜索引擎），这时回到来源列表页。
+ */
+export function listReturnTarget(back: unknown, lastListRoute: NavName): ListReturn {
+  if (typeof back === 'string' && back) {
+    return { kind: 'back' }
+  }
+  return { kind: 'path', path: lastListRoute === 'home' ? '/' : `/${lastListRoute}` }
+}

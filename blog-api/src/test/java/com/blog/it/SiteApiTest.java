@@ -13,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "blog.site.name=测试站名",
         "blog.site.author=测试作者",
-        "blog.site.about=关于页内容"
+        "blog.site.about=关于页内容",
+        "blog.site.tagline=测试首屏标题",
+        "blog.site.intro=测试首屏说明"
 })
 class SiteApiTest extends IntegrationTestBase {
 
@@ -26,6 +28,8 @@ class SiteApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.name").value("测试站名"))
                 .andExpect(jsonPath("$.data.author").value("测试作者"))
-                .andExpect(jsonPath("$.data.about").value("关于页内容"));
+                .andExpect(jsonPath("$.data.about").value("关于页内容"))
+                .andExpect(jsonPath("$.data.tagline").value("测试首屏标题"))
+                .andExpect(jsonPath("$.data.intro").value("测试首屏说明"));
     }
 }
