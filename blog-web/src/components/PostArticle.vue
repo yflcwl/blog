@@ -13,9 +13,9 @@
       </span>
     </div>
 
-    <!-- 左侧阅读纸页，右侧悬浮目录（窄屏隐藏） -->
-    <div class="flex flex-col lg:flex-row items-start justify-center gap-8">
-      <article ref="articleElement" class="w-full lg:max-w-[740px] glass-reading-paper rounded-3xl px-6 sm:px-11 py-8 sm:py-12">
+    <!-- 正文居中，目录固定贴在视口右侧 -->
+    <div class="relative">
+      <article ref="articleElement" class="w-full lg:max-w-[820px] lg:mx-auto glass-reading-paper rounded-3xl px-6 sm:px-11 py-8 sm:py-12">
         <header class="space-y-4 pb-8 border-b border-slate-200/70">
           <div class="flex flex-wrap items-center gap-2.5 text-xs">
             <span
@@ -93,12 +93,12 @@
           </RouterLink>
         </nav>
       </article>
-
-      <aside v-if="headings.length" class="hidden lg:block w-60 sticky top-24 shrink-0">
-        <TableOfContents :headings="headings" :active-id="activeId" @select="scrollToHeading" />
-      </aside>
     </div>
   </div>
+
+  <aside v-if="headings.length" class="hidden lg:block fixed top-28 right-6 w-60">
+    <TableOfContents :headings="headings" :active-id="activeId" @select="scrollToHeading" />
+  </aside>
 </template>
 
 <script setup lang="ts">

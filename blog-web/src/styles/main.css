@@ -121,7 +121,7 @@ body {
 /* 视图切换渐入 */
 @keyframes pageFadeIn {
   from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 .view-enter {
   animation: pageFadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
