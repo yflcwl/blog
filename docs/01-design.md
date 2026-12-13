@@ -174,6 +174,7 @@ blog-web（独立，通过 /api 访问 blog-api）
 | post_id | bigint | 主键，对应 post.id |
 | title、excerpt、content_md、slug、category_id | 同 post | 编辑器里的内容 |
 | tags | varchar(500) | 标签名称，逗号分隔 |
+| featured | tinyint | 是否置顶，发布时复制到文章表 |
 | updated_at | datetime | 最近一次保存的时间 |
 
 ### 5.3 其他表
