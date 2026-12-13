@@ -96,10 +96,11 @@ D:/JavaProject/blog
 
 ## 2. 开工前的准备
 
+已于 2026-12-12 完成：
+
 1. 启动 Docker Desktop。集成测试和预渲染检查都要用到 Docker。
-2. 我读取 MySQL 容器的端口和版本，写入 `application-dev.yml`。测试用的临时 MySQL 使用相同版本。
-3. 你在 `application-dev.yml` 中填写数据库名、用户名、密码。
-4. 你确认第 5 节第 1 项（groupId 和包名）。
+2. MySQL 容器名为 `mysql8`，版本 8.0.45，端口 3306。已创建数据库 `blog` 和同名账号，连接信息已写入 `application-dev.yml`。测试用的临时 MySQL 使用镜像 `mysql:8.0.45`。
+3. groupId 和包名使用 `com.blog`。
 
 ## 3. 阶段任务
 
@@ -124,12 +125,12 @@ D:/JavaProject/blog
 
 **任务 1.4 数据模块与服务模块的空壳**
 - 文件：`blog-data/pom.xml`、`blog-service/pom.xml`
-- 做法：`blog-data` 依赖 `blog-common`、`mybatis-plus-spring-boot4-starter`、`mybatis-plus-jsqlparser`、`spring-boot-starter-flyway`、`spring-boot-starter-jdbc`、`mysql-connector-j`。`blog-service` 依赖 `blog-data`、`spring-boot-starter-validation`、`flexmark-all`。
+- 做法：`blog-data` 依赖 `blog-common`、`mybatis-plus-spring-boot4-starter`、`mybatis-plus-jsqlparser`、`spring-boot-starter-flyway`、`flyway-mysql`（缺少时启动报 `Unsupported Database: MySQL 8.0`）、`spring-boot-starter-jdbc`、`mysql-connector-j`。`blog-service` 依赖 `blog-data`、`spring-boot-starter-validation`、`flexmark-all`。
 - 验证：`mvn -q compile` 通过。
 
 **任务 1.5 接口模块与启动类**
 - 文件：`blog-api/pom.xml`、`blog-api/src/main/java/com/blog/BlogApiApplication.java`、`blog-api/src/main/resources/application.yml`、`application-dev.yml`、`application-prod.yml`
-- 做法：启动类放在根包 `com.blog`，这样四个模块中的组件都会被扫描到。`blog-api` 依赖 `blog-service`、`spring-boot-starter-webmvc`、`spring-boot-starter-actuator`。`application.yml` 包含站点配置（站名、作者名、关于页内容，值留空）、上传目录、后台初始账号、令牌密钥，端口 8080。`application-dev.yml` 包含数据库连接信息，值留空。`application-prod.yml` 的数据库密码、后台初始密码、令牌密钥从环境变量读取。
+- 做法：启动类放在根包 `com.blog`，这样四个模块中的组件都会被扫描到。`blog-api` 依赖 `blog-service`、`spring-boot-starter-webmvc`、`spring-boot-starter-actuator`。`application.yml` 包含站点配置（站名、作者名、关于页内容，值留空）、上传目录、后台初始账号、令牌密钥，端口 8080。`application-dev.yml` 包含数据库连接信息，这个文件不纳入 git，仓库中提交留空的模板 `application-dev.example.yml`。不指定环境时默认使用开发环境。`application-prod.yml` 的数据库连接信息、后台初始密码、令牌密钥从环境变量读取。
 - 验证：`mvn -q compile` 通过。
 
 **任务 1.6 启动并连接 MySQL**
@@ -437,7 +438,7 @@ D:/JavaProject/blog
 
 **任务 11.5 镜像与部署配置**
 - 文件：`docker/Dockerfile`、`docker/compose.yml`、`docs/03-deploy.md`
-- 做法：Dockerfile 分两步：用 Maven 构建，再把 jar 包放入 Java 22 的运行镜像。compose 文件启动应用并把上传目录挂载为数据卷，数据库连接和密码通过环境变量传入。部署文档写明启动步骤，以及备份数据库和上传目录的命令。基础镜像的版本在开工时查 Docker Hub 后写入本文件。
+- 做法：Dockerfile 分两步：用 Maven 构建，再把 jar 包放入 Java 22 的运行镜像。compose 文件启动应用并把上传目录挂载为数据卷，数据库连接和密码通过环境变量传入。`.dockerignore` 排除 `application-dev.yml`，避免本机的数据库密码进入镜像。部署文档写明启动步骤，以及备份数据库和上传目录的命令。基础镜像的版本在开工时查 Docker Hub 后写入本文件。
 - 验证：`docker build` 成功；启动容器后可以访问首页和一篇文章。
 
 提交。

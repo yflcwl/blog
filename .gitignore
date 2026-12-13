@@ -6,3 +6,4 @@ blog-web/dist/
 uploads/
 .env
 .DS_Store
+blog-api/src/main/resources/application-dev.yml

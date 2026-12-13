@@ -296,7 +296,8 @@ blog-web（独立，通过 /api 访问 blog-api）
 
 ## 8. 配置与安全
 
-- 数据库连接信息写在 `application-dev.yml` 和 `application-prod.yml` 中，值留空，由站主填写。
+- 开发环境的数据库连接信息写在 `application-dev.yml` 中。这个文件不纳入 git，仓库中只提交留空的模板 `application-dev.example.yml`。不指定环境时按开发环境启动。
+- 正式环境通过环境变量 `SPRING_PROFILES_ACTIVE=prod` 启动，连接信息写在 `application-prod.yml` 中，值从环境变量读取。
 - 正式环境的密码通过环境变量传入。
 - 站名、作者名、关于页的内容写在 `application.yml` 的站点配置中，值留空，由站主填写。
 - 图片保存目录写在配置文件中。

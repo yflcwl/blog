@@ -1,0 +1,10 @@
+# 复制为同目录下的 application-dev.yml，填入你的 MySQL 连接信息。application-dev.yml 不纳入 git。
+# 容器 mysql8 的端口为 3306，数据库名、用户名、密码按你的 MySQL 填写。
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:mysql://localhost:3306/blog
+    username: ""
+    password: ""

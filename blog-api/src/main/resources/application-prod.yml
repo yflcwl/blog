@@ -1,4 +1,7 @@
 spring:
+  config:
+    activate:
+      on-profile: prod
   datasource:
     url: ${BLOG_DB_URL}
     username: ${BLOG_DB_USERNAME}

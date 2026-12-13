@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: blog-api
+  # 不指定环境时按开发环境启动。正式环境通过环境变量 SPRING_PROFILES_ACTIVE=prod 指定。
+  profiles:
+    default: dev
 
 blog:
   # 站点信息，显示在页面上的站名、作者名和关于页中。留空时页面不显示对应内容。
