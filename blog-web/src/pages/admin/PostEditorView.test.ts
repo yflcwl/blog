@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PostEditorView from './PostEditorView.vue'
+import BackToTop from '../../components/BackToTop.vue'
 import { createPost, deletePost, getDraft, publishPost, saveDraft } from '../../api/admin'
 import { listAdminTags } from '../../api/adminTags'
 import { uploadImage } from '../../api/upload'
@@ -362,6 +363,17 @@ describe('文章编辑器图片上传', () => {
 
     const previewButton = w.find('[data-upload-image-button]')
     expect((previewButton.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('编辑和预览模式都有回到顶部按钮', async () => {
+    const w = await mountEditor('正文')
+    expect(w.findComponent(BackToTop).exists()).toBe(true)
+
+    const radios = w.findAll('input[type="radio"]')
+    await radios[1]!.setValue(true)
+    await flushPromises()
+
+    expect(w.findComponent(BackToTop).exists()).toBe(true)
   })
 
   it('没有当前 textarea 选区时追加到正文末尾', async () => {

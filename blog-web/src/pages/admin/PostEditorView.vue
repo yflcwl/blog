@@ -1,5 +1,6 @@
 <template>
   <div class="view-enter">
+    <BackToTop />
     <div class="flex items-center justify-between mb-6 gap-3 flex-wrap">
       <div class="flex items-center gap-3">
         <button
@@ -139,6 +140,7 @@ import {
 } from '../../api/admin'
 import { listAdminTags } from '../../api/adminTags'
 import { uploadImage } from '../../api/upload'
+import BackToTop from '../../components/BackToTop.vue'
 import MarkdownPreview from '../../components/MarkdownPreview.vue'
 import { useFetch } from '../../composables/useFetch'
 import { insertImageMarkdown } from '../../utils/markdownInsert'
