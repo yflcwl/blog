@@ -9,7 +9,6 @@ public record DraftResponse(
         String slug,
         String excerpt,
         String contentMd,
-        String categoryId,
         String tags,
         boolean featured,
         LocalDateTime updatedAt) {

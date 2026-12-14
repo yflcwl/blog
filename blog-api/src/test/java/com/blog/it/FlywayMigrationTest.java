@@ -20,6 +20,8 @@ class FlywayMigrationTest extends IntegrationTestBase {
                 String.class);
 
         assertThat(tables).contains(
-                "post", "post_draft", "category", "tag", "post_tag", "post_like", "admin_user");
+                "post", "post_draft", "tag", "post_tag", "post_like",
+                "user", "email_code", "comment", "revoked_token");
+        assertThat(tables).doesNotContain("admin_user");
     }
 }

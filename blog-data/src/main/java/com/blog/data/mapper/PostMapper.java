@@ -11,10 +11,9 @@ public interface PostMapper extends BaseMapper<Post> {
 
     /**
      * 已发布文章的分页查询：置顶文章排最前，其余按发布时间倒序。
-     * categoryId 或 tagId 为空表示不按该项筛选。
+     * tagId 为空表示不按标签筛选。
      */
     Page<Post> selectPublishedPage(Page<Post> page,
-                                  @Param("categoryId") Long categoryId,
                                   @Param("tagId") Long tagId);
 
     /** 按关键词搜索已发布文章，匹配标题、摘要或标签名，按发布时间倒序，最多返回 limit 条。 */

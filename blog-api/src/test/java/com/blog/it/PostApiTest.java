@@ -1,9 +1,7 @@
 package com.blog.it;
 
-import com.blog.data.entity.Category;
 import com.blog.data.entity.Post;
 import com.blog.data.entity.Tag;
-import com.blog.data.mapper.CategoryMapper;
 import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import com.blog.data.mapper.TagMapper;
@@ -21,7 +19,6 @@ class PostApiTest extends IntegrationTestBase {
     @Autowired MockMvc mockMvc;
     @Autowired PostMapper postMapper;
     @Autowired PostTagMapper postTagMapper;
-    @Autowired CategoryMapper categoryMapper;
     @Autowired TagMapper tagMapper;
 
     @Test
@@ -57,20 +54,10 @@ class PostApiTest extends IntegrationTestBase {
     }
 
     @Test
-    void filtersByCategorySlugAndByTagName() throws Exception {
-        Category java = TestData.category(categoryMapper, "Java", "java", 0);
+    void filtersByTagName() throws Exception {
         Tag spring = TestData.tag(tagMapper, "Spring");
-        Post javaPost = TestData.post(postMapper, postTagMapper, "java-post", true);
-        javaPost.setCategoryId(java.getId());
-        postMapper.updateById(javaPost);
         TestData.post(postMapper, postTagMapper, "spring-post", true, false, "# x", spring);
         TestData.post(postMapper, postTagMapper, "other-post", true);
-
-        mockMvc.perform(get("/api/posts").param("category", "java"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.list[0].slug").value("java-post"))
-                .andExpect(jsonPath("$.data.list[0].categoryName").value("Java"));
 
         mockMvc.perform(get("/api/posts").param("tag", "Spring"))
                 .andExpect(status().isOk())

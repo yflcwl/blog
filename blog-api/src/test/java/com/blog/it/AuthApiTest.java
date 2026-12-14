@@ -1,6 +1,5 @@
 package com.blog.it;
 
-import com.blog.api.security.AdminUserInitializer;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 后台登录、限流与退出。测试环境的后台账号由基类中的配置指定。 */
+/** 后台登录、限流与退出。测试环境的后台账号由基类在测试前插入。 */
 class AuthApiTest extends IntegrationTestBase {
 
     private static final String LOGIN_BODY = "{\"username\":\"test-admin\",\"password\":\"test-password\"}";
@@ -24,23 +23,6 @@ class AuthApiTest extends IntegrationTestBase {
     @Autowired MockMvc mockMvc;
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired PasswordEncoder passwordEncoder;
-    @Autowired AdminUserInitializer adminUserInitializer;
-
-    @Test
-    void startupCreatesOneAdminWhosePasswordIsHashed() {
-        // 基类不清空 admin_user，所以这里看到的是启动时创建的那个账号
-        assertThat(countAdmins("test-admin")).isEqualTo(1);
-        String hash = jdbcTemplate.queryForObject(
-                "SELECT password_hash FROM admin_user WHERE username = 'test-admin'", String.class);
-
-        assertThat(hash).isNotEqualTo("test-password");
-        assertThat(passwordEncoder.matches("test-password", hash)).isTrue();
-
-        // 账号已存在时再次执行初始化，不会重复创建
-        adminUserInitializer.run(null);
-
-        assertThat(countAdmins("test-admin")).isEqualTo(1);
-    }
 
     @Test
     void loginReturnsTokenThatUnlocksAdminEndpoints() throws Exception {
@@ -69,8 +51,11 @@ class AuthApiTest extends IntegrationTestBase {
 
     @Test
     void fiveFailuresLockTheAccountEvenWithCorrectPassword() throws Exception {
-        jdbcTemplate.update("INSERT INTO admin_user (id, username, password_hash) VALUES (?, ?, ?)",
-                1L, "lock-admin", passwordEncoder.encode("lock-password"));
+        jdbcTemplate.update("""
+                        INSERT INTO user (id, username, email, password_hash, role, created_at)
+                        VALUES (?, ?, NULL, ?, 'ADMIN', ?)
+                        """,
+                1L, "lock-admin", passwordEncoder.encode("lock-password"), java.time.LocalDateTime.now());
         String correctBody = "{\"username\":\"lock-admin\",\"password\":\"lock-password\"}";
         String wrongBody = "{\"username\":\"lock-admin\",\"password\":\"wrong\"}";
 
@@ -109,9 +94,45 @@ class AuthApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.code").value(1000));
     }
 
-    private Integer countAdmins(String username) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM admin_user WHERE username = ?", Integer.class, username);
+    @Test
+    void malformedLoginBodyReturns400() throws Exception {
+        login("{not-json}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1000));
+    }
+
+    @Test
+    void readerCannotUseAdminLogin() throws Exception {
+        insertReader();
+
+        login("{\"username\":\"test-reader\",\"password\":\"reader-password\"}")
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2000));
+    }
+
+    @Test
+    void adminCannotUseReaderLogin() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"account\":\"test-admin\",\"password\":\"test-password\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2000));
+    }
+
+    @Test
+    void readerCanLoginWithUsernameOrEmail() throws Exception {
+        insertReader();
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"account\":\"test-reader\",\"password\":\"reader-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("test-reader"));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"account\":\"reader@test.com\",\"password\":\"reader-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("test-reader"));
     }
 
     private ResultActions login(String body) throws Exception {

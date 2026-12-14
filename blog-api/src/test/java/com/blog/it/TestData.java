@@ -1,10 +1,8 @@
 package com.blog.it;
 
-import com.blog.data.entity.Category;
 import com.blog.data.entity.Post;
 import com.blog.data.entity.PostTag;
 import com.blog.data.entity.Tag;
-import com.blog.data.mapper.CategoryMapper;
 import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import com.blog.data.mapper.TagMapper;
@@ -19,15 +17,6 @@ public final class TestData {
     private static final LocalDateTime BASE_TIME = LocalDateTime.of(2026, 1, 1, 10, 0);
 
     private TestData() {
-    }
-
-    static Category category(CategoryMapper mapper, String name, String slug, int sort) {
-        Category category = new Category();
-        category.setName(name);
-        category.setSlug(slug);
-        category.setSort(sort);
-        mapper.insert(category);
-        return category;
     }
 
     static Tag tag(TagMapper mapper, String name) {

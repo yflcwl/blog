@@ -9,8 +9,6 @@ public record PostSummary(
         String slug,
         String title,
         String excerpt,
-        String categoryId,
-        String categoryName,
         int readMinutes,
         int likes,
         boolean featured,

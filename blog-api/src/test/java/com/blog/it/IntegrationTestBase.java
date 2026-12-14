@@ -23,14 +23,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 集成测试的基类。启动一个临时 MySQL，版本与本机开发用的容器一致，整个测试进程共用这一个容器。
  * 容器在测试类和测试方法之间不重启，所以每个测试开始前清空业务表，保证测试互不影响。
- * 后台账号和令牌密钥使用固定的测试值。
+ * 后台账号在测试开始前插入固定值，令牌密钥使用固定的测试值。
  * 测试进程退出后，Testcontainers 的清理容器会自动删除这个临时容器。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "blog.admin.username=test-admin",
-        "blog.admin.password=test-password",
         "blog.jwt.secret=test-secret-test-secret-test-secret-0001"
 })
 public abstract class IntegrationTestBase {
@@ -44,13 +42,35 @@ public abstract class IntegrationTestBase {
     MockMvc mockMvc;
     @Autowired
     ObjectMapper objectMapper;
+    @Autowired
+    org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
-    // admin_user 不清空：其中的账号是应用启动时按配置创建的，清空后不会再自动创建
+    @Autowired
+    com.blog.api.auth.TokenService tokenService;
+
     @BeforeEach
-    void clearTables() {
-        for (String table : new String[]{"post_like", "post_tag", "post_draft", "post", "tag", "category"}) {
+    void clearTablesAndInsertAdmin() {
+        for (String table : new String[]{"comment", "post_like", "post_tag", "post_draft", "post", "tag", "user"}) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
+        jdbcTemplate.update("DELETE FROM user WHERE username = 'test-admin'");
+        jdbcTemplate.update("""
+                        INSERT INTO user (id, username, email, password_hash, role, created_at)
+                        VALUES (?, ?, NULL, ?, 'ADMIN', ?)
+                        """,
+                9001L, "test-admin", passwordEncoder.encode("test-password"), java.time.LocalDateTime.now());
+    }
+
+    /** 插入一个固定的读者账号，并返回其编号。点赞、评论等需要登录的测试用。 */
+    long insertReader() {
+        jdbcTemplate.update("DELETE FROM user WHERE email = 'reader@test.com'");
+        jdbcTemplate.update("""
+                        INSERT INTO user (id, username, email, password_hash, role, created_at)
+                        VALUES (?, ?, ?, ?, 'READER', ?)
+                        """,
+                8001L, "test-reader", "reader@test.com", passwordEncoder.encode("reader-password"),
+                java.time.LocalDateTime.now());
+        return 8001L;
     }
 
     /** 用测试环境中的后台账号登录，返回令牌。 */
@@ -61,6 +81,13 @@ public abstract class IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.data.token");
+    }
+
+    /** 为指定读者编号签发读者令牌，用于点赞、评论等需要登录的接口。 */
+    String readerToken(long userId) {
+        return tokenService.issue(String.valueOf(userId),
+                java.util.Map.of(com.blog.api.auth.TokenService.CLAIM_TYPE,
+                        com.blog.api.auth.TokenService.TYPE_READER));
     }
 
     /** 携带后台令牌发送请求。body 为 null 时不带请求体。 */

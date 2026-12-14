@@ -10,8 +10,11 @@ class ErrorCodeTest {
     @Test
     void eachErrorBelongsToItsSegmentWithMatchingHttpStatus() {
         assertError(ErrorCode.PARAM_INVALID, 1000, 400);
+        assertError(ErrorCode.METHOD_NOT_ALLOWED, 1001, 405);
+        assertError(ErrorCode.UNSUPPORTED_MEDIA_TYPE, 1002, 415);
         assertError(ErrorCode.UNAUTHENTICATED, 2000, 401);
         assertError(ErrorCode.TOO_MANY_ATTEMPTS, 2001, 429);
+        assertError(ErrorCode.FORBIDDEN, 2003, 403);
         assertError(ErrorCode.NOT_FOUND, 3000, 404);
         assertError(ErrorCode.CONFLICT, 4000, 409);
         assertError(ErrorCode.INTERNAL_ERROR, 5000, 500);

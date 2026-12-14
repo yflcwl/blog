@@ -1,20 +1,19 @@
 package com.blog.it;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.blog.data.entity.AdminUser;
-import com.blog.data.entity.Category;
 import com.blog.data.entity.Post;
 import com.blog.data.entity.PostDraft;
 import com.blog.data.entity.PostLike;
 import com.blog.data.entity.PostTag;
 import com.blog.data.entity.Tag;
-import com.blog.data.mapper.AdminUserMapper;
-import com.blog.data.mapper.CategoryMapper;
+import com.blog.data.entity.User;
+import com.blog.data.enums.UserRole;
 import com.blog.data.mapper.PostDraftMapper;
 import com.blog.data.mapper.PostLikeMapper;
 import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import com.blog.data.mapper.TagMapper;
+import com.blog.data.mapper.UserMapper;
 import com.blog.data.projection.TagCount;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,11 +29,10 @@ class MapperTest extends IntegrationTestBase {
 
     @Autowired PostMapper postMapper;
     @Autowired PostDraftMapper postDraftMapper;
-    @Autowired CategoryMapper categoryMapper;
     @Autowired TagMapper tagMapper;
     @Autowired PostTagMapper postTagMapper;
     @Autowired PostLikeMapper postLikeMapper;
-    @Autowired AdminUserMapper adminUserMapper;
+    @Autowired UserMapper userMapper;
     @Autowired JdbcTemplate jdbcTemplate;
 
     @Test
@@ -83,30 +81,25 @@ class MapperTest extends IntegrationTestBase {
         Post deleted = insertPost("page-deleted", true, true);
         postMapper.deleteById(deleted.getId());
 
-        Page<Post> page = postMapper.selectPublishedPage(new Page<>(1, 2), null, null);
+        Page<Post> page = postMapper.selectPublishedPage(new Page<>(1, 2), null);
 
         assertThat(page.getTotal()).isEqualTo(2);
         assertThat(page.getRecords()).extracting(Post::getId).containsExactly(featured.getId(), newest.getId());
     }
 
     @Test
-    void publishedPageFiltersByCategoryAndTag() {
-        Category java = insertCategory("Java", "java");
+    void publishedPageFiltersByTag() {
         Tag spring = insertTag("Spring");
-        Post inJava = insertPost("filter-java", true, false);
-        inJava.setCategoryId(java.getId());
-        postMapper.updateById(inJava);
-        linkTag(inJava, spring);
+        Post tagged = insertPost("filter-tagged", true, false);
+        linkTag(tagged, spring);
         Post other = insertPost("filter-other", true, false);
         linkTag(other, insertTag("Other"));
 
-        Page<Post> byCategory = postMapper.selectPublishedPage(new Page<>(1, 10), java.getId(), null);
-        Page<Post> byTag = postMapper.selectPublishedPage(new Page<>(1, 10), null, spring.getId());
+        Page<Post> byTag = postMapper.selectPublishedPage(new Page<>(1, 10), spring.getId());
 
-        assertThat(byCategory.getRecords()).extracting(Post::getId).containsExactly(inJava.getId());
-        assertThat(byCategory.getTotal()).isEqualTo(1);
-        assertThat(byTag.getRecords()).extracting(Post::getId).containsExactly(inJava.getId());
-        assertThat(other.getId()).isNotIn(byCategory.getRecords().stream().map(Post::getId).toList());
+        assertThat(byTag.getRecords()).extracting(Post::getId).containsExactly(tagged.getId());
+        assertThat(byTag.getTotal()).isEqualTo(1);
+        assertThat(other.getId()).isNotIn(byTag.getRecords().stream().map(Post::getId).toList());
     }
 
     @Test
@@ -133,7 +126,6 @@ class MapperTest extends IntegrationTestBase {
 
     @Test
     void everyEntityRoundTrips() {
-        Category category = insertCategory("round-category", "round-category");
         Tag tag = insertTag("round-tag");
         Post post = insertPost("round-post", true, false);
 
@@ -143,7 +135,6 @@ class MapperTest extends IntegrationTestBase {
         draft.setExcerpt("草稿摘要");
         draft.setContentMd("# 草稿");
         draft.setSlug("round-post");
-        draft.setCategoryId(category.getId());
         draft.setTags("round-tag");
         draft.setUpdatedAt(LocalDateTime.of(2026, 12, 12, 10, 0));
         postDraftMapper.insert(draft);
@@ -151,28 +142,28 @@ class MapperTest extends IntegrationTestBase {
         linkTag(post, tag);
         PostLike like = new PostLike();
         like.setPostId(post.getId());
-        like.setClientId("client-1");
+        like.setUserId(8001L);
         postLikeMapper.insert(like);
 
-        AdminUser admin = new AdminUser();
+        User admin = new User();
         admin.setUsername("round-admin");
         admin.setPasswordHash("hash");
-        adminUserMapper.insert(admin);
+        admin.setRole(UserRole.ADMIN.name());
+        admin.setCreatedAt(LocalDateTime.now());
+        userMapper.insert(admin);
 
         PostDraft savedDraft = postDraftMapper.selectById(post.getId());
         assertThat(savedDraft.getTitle()).isEqualTo("草稿标题");
-        assertThat(savedDraft.getCategoryId()).isEqualTo(category.getId());
         assertThat(savedDraft.getTags()).isEqualTo("round-tag");
 
-        assertThat(categoryMapper.selectById(category.getId()).getName()).isEqualTo("round-category");
         assertThat(tagMapper.selectById(tag.getId()).getName()).isEqualTo("round-tag");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM post_tag WHERE post_id = ? AND tag_id = ?",
                 Integer.class, post.getId(), tag.getId())).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM post_like WHERE post_id = ? AND client_id = ?",
-                Integer.class, post.getId(), "client-1")).isEqualTo(1);
-        assertThat(adminUserMapper.selectById(admin.getId()).getUsername()).isEqualTo("round-admin");
+                "SELECT COUNT(*) FROM post_like WHERE post_id = ? AND user_id = ?",
+                Integer.class, post.getId(), 8001L)).isEqualTo(1);
+        assertThat(userMapper.selectById(admin.getId()).getRole()).isEqualTo(UserRole.ADMIN.name());
     }
 
     private Post insertPost(String slug, boolean published, boolean featured) {
@@ -186,15 +177,6 @@ class MapperTest extends IntegrationTestBase {
         post.setPublishedAt(published ? LocalDateTime.of(2026, 12, 12, 10, 0) : null);
         postMapper.insert(post);
         return post;
-    }
-
-    private Category insertCategory(String name, String slug) {
-        Category category = new Category();
-        category.setName(name);
-        category.setSlug(slug);
-        category.setSort(0);
-        categoryMapper.insert(category);
-        return category;
     }
 
     private Tag insertTag(String name) {

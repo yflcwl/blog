@@ -4,8 +4,11 @@ package com.blog.common;
 public enum ErrorCode {
 
     PARAM_INVALID(1000, 400, "参数不合法"),
+    METHOD_NOT_ALLOWED(1001, 405, "请求方法不支持"),
+    UNSUPPORTED_MEDIA_TYPE(1002, 415, "不支持的请求内容类型"),
     UNAUTHENTICATED(2000, 401, "未登录"),
     TOO_MANY_ATTEMPTS(2001, 429, "尝试次数过多"),
+    FORBIDDEN(2003, 403, "没有权限"),
     NOT_FOUND(3000, 404, "资源不存在"),
     CONFLICT(4000, 409, "冲突"),
     INTERNAL_ERROR(5000, 500, "服务端错误");

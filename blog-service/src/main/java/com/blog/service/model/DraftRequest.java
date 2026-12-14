@@ -3,9 +3,7 @@ package com.blog.service.model;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -19,7 +17,6 @@ public record DraftRequest(
         @Pattern(regexp = "[a-z0-9-]*", message = "地址名只能使用小写字母、数字和连字符") String slug,
         @Size(max = 500, message = "摘要不能超过 500 字") String excerpt,
         String contentMd,
-        String categoryId,
         @Size(max = 500, message = "标签过长") String tags,
         Boolean featured) {
 

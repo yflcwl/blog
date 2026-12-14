@@ -9,8 +9,6 @@ public record PostDetail(
         String slug,
         String title,
         String excerpt,
-        String categoryId,
-        String categoryName,
         int readMinutes,
         int likes,
         boolean featured,
@@ -22,7 +20,7 @@ public record PostDetail(
 
     public static PostDetail of(PostSummary summary, String contentHtml, PostBrief prev, PostBrief next) {
         return new PostDetail(summary.id(), summary.slug(), summary.title(), summary.excerpt(),
-                summary.categoryId(), summary.categoryName(), summary.readMinutes(), summary.likes(),
+                summary.readMinutes(), summary.likes(),
                 summary.featured(), summary.publishedAt(), summary.tags(), contentHtml, prev, next);
     }
 }

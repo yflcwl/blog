@@ -32,4 +32,21 @@ class SecurityTest extends IntegrationTestBase {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(2000));
     }
+
+    @Test
+    void readerTokenCannotAccessAdminEndpoints() throws Exception {
+        long userId = insertReader();
+
+        mockMvc.perform(get("/api/admin/posts")
+                        .header("Authorization", "Bearer " + readerToken(userId)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(2003));
+    }
+
+    @Test
+    void unknownApiPathReturns404() throws Exception {
+        mockMvc.perform(get("/api/no-such-endpoint"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(3000));
+    }
 }

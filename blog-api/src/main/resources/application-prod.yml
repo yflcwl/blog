@@ -8,7 +8,5 @@ spring:
     password: ${BLOG_DB_PASSWORD}
 
 blog:
-  admin:
-    password: ${BLOG_ADMIN_PASSWORD}
   jwt:
     secret: ${BLOG_JWT_SECRET}

@@ -7,12 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 公开的点赞接口。 */
+/** 需要登录的点赞接口。 */
 class LikeApiTest extends IntegrationTestBase {
 
     @Autowired MockMvc mockMvc;
@@ -22,58 +23,63 @@ class LikeApiTest extends IntegrationTestBase {
     @Test
     void firstRequestLikesSecondRequestUnlikes() throws Exception {
         Post post = TestData.post(postMapper, postTagMapper, "liked", true);
+        long userId = insertReader();
 
-        like(post, "client-1")
+        like(post, userId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.liked").value(true))
                 .andExpect(jsonPath("$.data.likes").value(1));
-        like(post, "client-1")
+        like(post, userId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.liked").value(false))
                 .andExpect(jsonPath("$.data.likes").value(0));
-        like(post, "client-1")
+        like(post, userId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.likes").value(1));
     }
 
     @Test
-    void differentClientsAreCountedSeparately() throws Exception {
+    void differentReadersAreCountedSeparately() throws Exception {
         Post post = TestData.post(postMapper, postTagMapper, "liked", true);
+        long first = insertReader();
+        long second = 8002L;
+        jdbcTemplate.update("INSERT INTO user (id, username, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+                second, "test-reader-2", "reader2@test.com", passwordEncoder.encode("reader-password"), java.time.LocalDateTime.now());
 
-        like(post, "client-1").andExpect(status().isOk());
-        like(post, "client-2")
+        like(post, first).andExpect(status().isOk());
+        like(post, second)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.likes").value(2));
     }
 
     @Test
-    void missingClientIdReturns400() throws Exception {
+    void missingTokenReturnsUnauthorized() throws Exception {
         Post post = TestData.post(postMapper, postTagMapper, "liked", true);
 
-        mockMvc.perform(post("/api/posts/" + post.getId() + "/like")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+        mockMvc.perform(post("/api/posts/" + post.getId() + "/like"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2000));
     }
 
     @Test
     void unknownOrUnpublishedPostReturns404() throws Exception {
         Post unpublished = TestData.post(postMapper, postTagMapper, "unpublished", false);
+        long userId = insertReader();
 
-        like(unpublished, "client-1")
+        like(unpublished, userId)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(3000));
-        mockMvc.perform(post("/api/posts/123456/like")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"clientId\":\"client-1\"}"))
+        like("123456", userId)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(3000));
     }
 
-    private org.springframework.test.web.servlet.ResultActions like(Post post, String clientId) throws Exception {
-        return mockMvc.perform(post("/api/posts/" + post.getId() + "/like")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"clientId\":\"" + clientId + "\"}"));
+    private ResultActions like(Post post, long userId) throws Exception {
+        return like(String.valueOf(post.getId()), userId);
+    }
+
+    private ResultActions like(String postId, long userId) throws Exception {
+        return mockMvc.perform(post("/api/posts/" + postId + "/like")
+                .header("Authorization", "Bearer " + readerToken(userId)));
     }
 }

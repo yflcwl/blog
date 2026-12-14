@@ -1,8 +1,6 @@
 package com.blog.it;
 
-import com.blog.data.entity.Category;
 import com.jayway.jsonpath.JsonPath;
-import com.blog.data.mapper.CategoryMapper;
 import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import org.junit.jupiter.api.Test;
@@ -11,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,7 +25,6 @@ class AdminPostApiTest extends IntegrationTestBase {
 
     @Autowired PostMapper postMapper;
     @Autowired PostTagMapper postTagMapper;
-    @Autowired CategoryMapper categoryMapper;
 
     @Test
     void createSavePublishFlow() throws Exception {
@@ -78,6 +76,19 @@ class AdminPostApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.list[?(@.id == '" + unpublished + "')].title").value(org.hamcrest.Matchers.contains("未发布的新文章")))
                 .andExpect(jsonPath("$.data.list[?(@.id == '" + published + "')].state").value(org.hamcrest.Matchers.contains("PUBLISHED")))
                 .andExpect(jsonPath("$.data.list[?(@.id == '" + changed + "')].state").value(org.hamcrest.Matchers.contains("PUBLISHED_WITH_CHANGES")));
+    }
+
+    @Test
+    void savingDraftRefreshesPostUpdatedAt() throws Exception {
+        String id = createPost();
+        jdbcTemplate.update("UPDATE post SET updated_at = ? WHERE id = ?",
+                LocalDateTime.of(2020, 1, 1, 0, 0), Long.valueOf(id));
+
+        saveDraft(id, draft("新标题", "new-title", "正文", ""));
+
+        LocalDateTime updatedAt = jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM post WHERE id = ?", LocalDateTime.class, Long.valueOf(id));
+        assertThat(updatedAt).isAfter(LocalDateTime.of(2020, 1, 1, 0, 0));
     }
 
     @Test
@@ -194,7 +205,8 @@ class AdminPostApiTest extends IntegrationTestBase {
         String id = createPost();
         saveDraft(id, draft("要删除", "to-delete", "正文", "Java"));
         adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null).andExpect(status().isOk());
-        mockMvc.perform(postLike(id));
+        long userId = insertReader();
+        mockMvc.perform(postLike(id, userId));
 
         adminRequest(HttpMethod.DELETE, "/api/admin/posts/" + id, null).andExpect(status().isOk());
 
@@ -210,21 +222,6 @@ class AdminPostApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.total").value(0));
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM post_draft", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM post_like", Integer.class)).isZero();
-    }
-
-    @Test
-    void draftWithCategoryPublishesCategory() throws Exception {
-        Category category = TestData.category(categoryMapper, "Java", "java", 0);
-        String id = createPost();
-        Map<String, Object> draft = draft("带分类", "with-category", "正文", "");
-        draft.put("categoryId", String.valueOf(category.getId()));
-
-        saveDraft(id, draft);
-        adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null).andExpect(status().isOk());
-
-        mockMvc.perform(get("/api/posts/with-category"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.categoryName").value("Java"));
     }
 
     private String createPost() throws Exception {
@@ -246,9 +243,8 @@ class AdminPostApiTest extends IntegrationTestBase {
         return draft;
     }
 
-    private MockHttpServletRequestBuilder postLike(String id) {
+    private MockHttpServletRequestBuilder postLike(String id, long userId) {
         return post("/api/posts/" + id + "/like")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"clientId\":\"client-1\"}");
+                .header("Authorization", "Bearer " + readerToken(userId));
     }
 }

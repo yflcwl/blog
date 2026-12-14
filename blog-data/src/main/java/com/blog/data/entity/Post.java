@@ -20,7 +20,6 @@ public class Post {
     private String excerpt = "";
     private String contentMd = "";
     private String contentHtml = "";
-    private Long categoryId;
     private Boolean featured = false;
     private LocalDateTime publishedAt;
     private Integer likes = 0;
@@ -43,8 +42,6 @@ public class Post {
     public void setContentMd(String contentMd) { this.contentMd = contentMd; }
     public String getContentHtml() { return contentHtml; }
     public void setContentHtml(String contentHtml) { this.contentHtml = contentHtml; }
-    public Long getCategoryId() { return categoryId; }
-    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
     public Boolean getFeatured() { return featured; }
     public void setFeatured(Boolean featured) { this.featured = featured; }
     public LocalDateTime getPublishedAt() { return publishedAt; }

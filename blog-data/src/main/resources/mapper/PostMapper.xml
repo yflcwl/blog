@@ -7,31 +7,35 @@
         p.published_at IS NOT NULL AND p.deleted = 0
     </sql>
 
+    <!-- 列表与搜索只取摘要所需列，不拉取 content_html 大字段 -->
+    <sql id="summaryColumns">
+        p.id, p.slug, p.title, p.excerpt, p.content_md, p.likes, p.featured, p.published_at
+    </sql>
+
     <select id="selectPublishedPage" resultType="com.blog.data.entity.Post">
-        SELECT p.*
+        SELECT <include refid="summaryColumns"/>
         FROM post p
-        <where>
-            <include refid="publishedCondition"/>
-            <if test="categoryId != null">
-                AND p.category_id = #{categoryId}
-            </if>
-            <if test="tagId != null">
-                AND p.id IN (SELECT pt.post_id FROM post_tag pt WHERE pt.tag_id = #{tagId})
-            </if>
-        </where>
+        <if test="tagId != null">
+            INNER JOIN post_tag pt ON pt.post_id = p.id AND pt.tag_id = #{tagId}
+        </if>
+        WHERE <include refid="publishedCondition"/>
         ORDER BY p.featured DESC, p.published_at DESC, p.id DESC
     </select>
 
-    <!-- 一篇文章带多个命中标签时会出现多行，用 DISTINCT 去重 -->
+    <!-- 用 EXISTS 替代 LEFT JOIN + DISTINCT，避免标签连接放大行数以及大字段去重临时表 -->
     <select id="searchPublished" resultType="com.blog.data.entity.Post">
-        SELECT DISTINCT p.*
+        SELECT <include refid="summaryColumns"/>
         FROM post p
-        LEFT JOIN post_tag pt ON pt.post_id = p.id
-        LEFT JOIN tag t ON t.id = pt.tag_id
         WHERE <include refid="publishedCondition"/>
           AND (p.title LIKE CONCAT('%', #{keyword}, '%')
                OR p.excerpt LIKE CONCAT('%', #{keyword}, '%')
-               OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+               OR EXISTS (
+                   SELECT 1
+                   FROM post_tag pt
+                   INNER JOIN tag t ON t.id = pt.tag_id
+                   WHERE pt.post_id = p.id
+                     AND t.name LIKE CONCAT('%', #{keyword}, '%')
+               ))
         ORDER BY p.published_at DESC, p.id DESC
         LIMIT #{limit}
     </select>

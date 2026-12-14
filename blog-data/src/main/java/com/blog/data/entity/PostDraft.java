@@ -16,7 +16,6 @@ public class PostDraft {
     private String excerpt = "";
     private String contentMd = "";
     private String slug = "";
-    private Long categoryId;
     /** 标签名称，逗号分隔。 */
     private String tags = "";
     private Boolean featured = false;
@@ -32,8 +31,6 @@ public class PostDraft {
     public void setContentMd(String contentMd) { this.contentMd = contentMd; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
-    public Long getCategoryId() { return categoryId; }
-    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
     public String getTags() { return tags; }
     public void setTags(String tags) { this.tags = tags; }
     public Boolean getFeatured() { return featured; }
