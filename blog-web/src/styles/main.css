@@ -273,6 +273,19 @@ body {
 }
 
 /* 目录项高亮 */
+.toc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.toc-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-left: 0.75rem;
+  padding-left: 0.25rem;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+}
 .toc-link {
   position: relative;
   display: block;
@@ -281,6 +294,10 @@ body {
   color: #64748B;
   border-left: 2px solid transparent;
   transition: all 0.2s ease;
+}
+.toc-link.toc-link-child {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.75rem;
 }
 .toc-link:hover {
   color: #1E293B;
