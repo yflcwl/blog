@@ -11,6 +11,15 @@
         ORDER BY count DESC, t.name
     </select>
 
+    <select id="selectAdminTagCounts" resultType="com.blog.data.projection.TagCount">
+        SELECT t.id, t.name, COUNT(p.id) AS count
+        FROM tag t
+        LEFT JOIN post_tag pt ON pt.tag_id = t.id
+        LEFT JOIN post p ON p.id = pt.post_id AND p.published_at IS NOT NULL AND p.deleted = 0
+        GROUP BY t.id, t.name
+        ORDER BY count DESC, t.name
+    </select>
+
     <select id="selectNamesByPostIds" resultType="com.blog.data.projection.PostTagName">
         SELECT pt.post_id, t.name
         FROM post_tag pt
