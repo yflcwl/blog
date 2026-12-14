@@ -256,7 +256,7 @@ com.blog.service
 | POST | /api/admin/posts/{id}/publish | 发布：把工作副本复制到文章表 |
 | DELETE | /api/admin/posts/{id} | 删除文章 |
 | POST | /api/admin/uploads | 上传图片到 OSS，返回图片地址 |
-| GET、POST | /api/admin/tags | 全部标签列表（含文章数为 0 的标签，按文章数倒序、名称升序）、新建标签 |
+| GET、POST | /api/admin/tags | 全部标签列表（含文章数为 0 的标签，新增的标签排在最前面）、新建标签 |
 | PUT、DELETE | /api/admin/tags/{id} | 修改标签名称、删除标签 |
 
 标签管理规则：

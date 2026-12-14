@@ -154,7 +154,7 @@ curl -s -X POST http://localhost:8080/api/admin/auth/logout -H "Authorization: B
 curl -s http://localhost:8080/api/admin/tags -H "Authorization: Bearer $TOKEN"
 ```
 
-返回全部标签，包括还没有已发布文章的标签。`count` 只统计已发布且未删除的文章；排序为文章数倒序、名称升序：
+返回全部标签，包括还没有已发布文章的标签。`count` 只统计已发布且未删除的文章；按标签编号倒序（新增的标签排在最前面）：
 
 ```json
 {

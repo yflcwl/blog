@@ -13,22 +13,39 @@
       state="empty"
       empty-text="还没有标签"
     />
-    <ul v-else-if="tags.data.value" class="space-y-3">
-      <li
+    <div v-else-if="tags.data.value" data-tag-list class="flex flex-wrap gap-2.5">
+      <div
         v-for="tag in tags.data.value"
         :key="tag.id"
-        class="glass-card rounded-2xl px-5 py-4 flex items-center justify-between gap-4"
+        data-tag-item
+        class="inline-flex items-center gap-2 rounded-full bg-white/75 hover:bg-white border border-white/95 px-3 py-1.5 text-sm text-inkHeading shadow-sm transition-colors"
       >
-        <div class="min-w-0 flex-1">
-          <div class="font-serif text-base font-medium text-inkHeading truncate">{{ tag.name }}</div>
-          <div class="mt-1 text-xs text-inkMuted">{{ tag.count }} 篇文章</div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <el-button text data-tag-edit @click="openEdit(tag)">改名</el-button>
-          <el-button type="danger" text data-tag-delete @click="confirmDelete(tag)">删除</el-button>
-        </div>
-      </li>
-    </ul>
+        <span class="font-medium"># {{ tag.name }}</span>
+        <span
+          data-tag-count
+          class="font-mono text-[11px] px-1.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F5257]"
+          :title="`${tag.count} 篇文章`"
+        >
+          {{ tag.count }}
+        </span>
+        <button
+          type="button"
+          data-tag-edit
+          class="text-xs text-inkMuted hover:text-glacierPrimary transition cursor-pointer"
+          @click="openEdit(tag)"
+        >
+          改名
+        </button>
+        <button
+          type="button"
+          data-tag-delete
+          class="text-xs text-inkMuted hover:text-red-500 transition cursor-pointer"
+          @click="confirmDelete(tag)"
+        >
+          删除
+        </button>
+      </div>
+    </div>
   </div>
 
   <el-dialog

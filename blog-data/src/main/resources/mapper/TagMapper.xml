@@ -17,7 +17,7 @@
         LEFT JOIN post_tag pt ON pt.tag_id = t.id
         LEFT JOIN post p ON p.id = pt.post_id AND p.published_at IS NOT NULL AND p.deleted = 0
         GROUP BY t.id, t.name
-        ORDER BY count DESC, t.name
+        ORDER BY t.id DESC
     </select>
 
     <select id="selectNamesByPostIds" resultType="com.blog.data.projection.PostTagName">

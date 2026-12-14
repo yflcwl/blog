@@ -43,14 +43,14 @@ class AdminTagApiTest extends IntegrationTestBase {
         adminRequest(HttpMethod.GET, "/api/admin/tags", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(3))
-                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(beta.getId())))
-                .andExpect(jsonPath("$.data[0].name").value("beta"))
-                .andExpect(jsonPath("$.data[0].count").value(1))
-                .andExpect(jsonPath("$.data[1].id").value(String.valueOf(alpha.getId())))
-                .andExpect(jsonPath("$.data[1].name").value("alpha"))
-                .andExpect(jsonPath("$.data[1].count").value(0))
-                .andExpect(jsonPath("$.data[2].id").value(String.valueOf(zeta.getId())))
-                .andExpect(jsonPath("$.data[2].name").value("zeta"))
+                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(zeta.getId())))
+                .andExpect(jsonPath("$.data[0].name").value("zeta"))
+                .andExpect(jsonPath("$.data[0].count").value(0))
+                .andExpect(jsonPath("$.data[1].id").value(String.valueOf(beta.getId())))
+                .andExpect(jsonPath("$.data[1].name").value("beta"))
+                .andExpect(jsonPath("$.data[1].count").value(1))
+                .andExpect(jsonPath("$.data[2].id").value(String.valueOf(alpha.getId())))
+                .andExpect(jsonPath("$.data[2].name").value("alpha"))
                 .andExpect(jsonPath("$.data[2].count").value(0));
     }
 
@@ -84,6 +84,10 @@ class AdminTagApiTest extends IntegrationTestBase {
 
         adminRequest(HttpMethod.POST, "/api/admin/tags", Map.of("name", "b".repeat(50)))
                 .andExpect(status().isOk());
+
+        adminRequest(HttpMethod.GET, "/api/admin/tags", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].name").value("b".repeat(50)));
     }
 
     @Test
@@ -108,10 +112,10 @@ class AdminTagApiTest extends IntegrationTestBase {
         adminRequest(HttpMethod.GET, "/api/admin/tags", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(java.getId())))
-                .andExpect(jsonPath("$.data[0].name").value("Java开发"))
-                .andExpect(jsonPath("$.data[0].count").value(1))
-                .andExpect(jsonPath("$.data[1].id").value(String.valueOf(existing.getId())));
+                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(existing.getId())))
+                .andExpect(jsonPath("$.data[1].id").value(String.valueOf(java.getId())))
+                .andExpect(jsonPath("$.data[1].name").value("Java开发"))
+                .andExpect(jsonPath("$.data[1].count").value(1));
 
         mockMvc.perform(get("/api/posts/java-post"))
                 .andExpect(status().isOk())

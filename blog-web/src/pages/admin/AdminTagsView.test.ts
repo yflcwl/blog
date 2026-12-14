@@ -66,9 +66,9 @@ describe('后台标签管理页', () => {
 
     const text = wrapper!.text()
     expect(text).toContain('Java')
-    expect(text).toContain('3 篇文章')
     expect(text).toContain('未使用')
-    expect(text).toContain('0 篇文章')
+    const counts = wrapper!.findAll('[data-tag-count]').map((item) => item.text())
+    expect(counts).toEqual(['3', '0'])
   })
 
   it('空列表显示空状态', async () => {

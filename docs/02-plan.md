@@ -577,7 +577,7 @@ D:/JavaProject/blog
 
 ### 2026-12-14：后台标签管理
 
-- 后端新增 `GET/POST /api/admin/tags` 和 `PUT/DELETE /api/admin/tags/{id}`（`AdminTagController`、`TagAdminService`）：`TagMapper.selectAdminTagCounts` 用 `LEFT JOIN` 返回全部标签及已发布未删除文章数（按文章数倒序、名称升序，包含 count=0 的标签），公开 `GET /api/tags` 保持不变。
+- 后端新增 `GET/POST /api/admin/tags` 和 `PUT/DELETE /api/admin/tags/{id}`（`AdminTagController`、`TagAdminService`）：`TagMapper.selectAdminTagCounts` 用 `LEFT JOIN` 返回全部标签及已发布未删除文章数（新增标签排在最前面，包含 count=0 的标签），公开 `GET /api/tags` 保持不变。
 - 标签名称去掉首尾空格后不能为空、最长 50 字，重名（忽略大小写）返回 409，不存在或编号格式非法返回 404；所有 `/api/admin/tags` 接口沿用管理员令牌规则，未登录 401、读者令牌 403。
 - 改名更新 `tag.name` 并同步草稿 `post_draft.tags`；删除移除 `post_tag` 关联、草稿中的该标签名和 `tag` 行，文章本身保留。草稿标签文本按现有规则（英文/中文逗号分隔、去空格、去重）解析，忽略大小写匹配，替换或移除后以 `, ` 拼接，仅更新文本有变化的草稿且不改动其他字段和修改时间。
 - 前端新增 `api/adminTags.ts`（列表、新建、改名、删除）和 `pages/admin/AdminTagsView.vue`（列表显示已发布文章数、新建/改名弹窗、删除二次确认、空状态与失败重试）；路由 `/admin/tags`（name `admin-tags`），后台导航增加“标签”入口；`PostEditorView` 的标签选项改用 `listAdminTags()`，包含 count=0 的标签。

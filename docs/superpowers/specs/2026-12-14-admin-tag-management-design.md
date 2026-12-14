@@ -44,7 +44,7 @@
 
 | 方法 | 地址 | 说明 |
 |---|---|---|
-| GET | `/api/admin/tags` | 返回全部标签：`[{ id, name, count }]`，按文章数倒序、名称升序；包含 count=0 的标签 |
+| GET | `/api/admin/tags` | 返回全部标签：`[{ id, name, count }]`，按标签编号倒序（新增的排最前）；包含 count=0 的标签 |
 | POST | `/api/admin/tags` | 请求 `{ "name": "Java" }`，返回 `{ "id": "..." }` |
 | PUT | `/api/admin/tags/{id}` | 请求 `{ "name": "Java 开发" }`，返回 `null` |
 | DELETE | `/api/admin/tags/{id}` | 删除标签及关联，返回 `null` |
