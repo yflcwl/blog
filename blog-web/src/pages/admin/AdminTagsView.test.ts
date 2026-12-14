@@ -97,6 +97,18 @@ describe('后台标签管理页', () => {
     expect(wrapper!.text()).toContain('Java')
   })
 
+  it('弹窗不被 view-enter 的入场动画容器裁剪', async () => {
+    listAdminTagsMock.mockResolvedValue([])
+    mountView()
+    await flushPromises()
+
+    await wrapper!.find('[data-tag-create]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper!.find('.view-enter .el-overlay').exists()).toBe(false)
+    expect(wrapper!.find('.el-overlay').exists()).toBe(true)
+  })
+
   it('新建标签成功后关闭弹窗、提示并刷新列表', async () => {
     listAdminTagsMock
       .mockResolvedValueOnce([])

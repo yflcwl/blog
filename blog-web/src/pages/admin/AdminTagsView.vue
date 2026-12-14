@@ -29,42 +29,42 @@
         </div>
       </li>
     </ul>
-
-    <el-dialog
-      v-model="dialogOpen"
-      :title="dialogTitle"
-      width="420px"
-      :append-to-body="false"
-      :close-on-click-modal="!submitting"
-      :close-on-press-escape="!submitting"
-      :show-close="!submitting"
-    >
-      <div class="space-y-3">
-        <el-input
-          v-model="nameInput"
-          data-tag-name-input
-          placeholder="请输入标签名称"
-          :disabled="submitting"
-          @keyup.enter="submit"
-        />
-        <p v-if="formError" class="text-sm text-red-500" data-tag-error>{{ formError }}</p>
-      </div>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <el-button :disabled="submitting" @click="dialogOpen = false">取消</el-button>
-          <el-button
-            type="primary"
-            data-tag-submit
-            :loading="submitting"
-            :disabled="submitting"
-            @click="submit"
-          >
-            确定
-          </el-button>
-        </div>
-      </template>
-    </el-dialog>
   </div>
+
+  <el-dialog
+    v-model="dialogOpen"
+    :title="dialogTitle"
+    width="420px"
+    :append-to-body="false"
+    :close-on-click-modal="!submitting"
+    :close-on-press-escape="!submitting"
+    :show-close="!submitting"
+  >
+    <div class="space-y-3">
+      <el-input
+        v-model="nameInput"
+        data-tag-name-input
+        placeholder="请输入标签名称"
+        :disabled="submitting"
+        @keyup.enter="submit"
+      />
+      <p v-if="formError" class="text-sm text-red-500" data-tag-error>{{ formError }}</p>
+    </div>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <el-button :disabled="submitting" @click="dialogOpen = false">取消</el-button>
+        <el-button
+          type="primary"
+          data-tag-submit
+          :loading="submitting"
+          :disabled="submitting"
+          @click="submit"
+        >
+          确定
+        </el-button>
+      </div>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
