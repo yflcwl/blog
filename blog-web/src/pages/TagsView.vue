@@ -2,7 +2,7 @@
   <div class="view-enter space-y-8">
     <!-- 标签云 -->
     <section class="glass-panel rounded-3xl p-7 sm:p-10 text-center space-y-6">
-      <h1 class="font-serif text-2xl sm:text-3xl font-semibold text-inkHeading">标签</h1>
+      <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">标签</h1>
       <LoadState v-if="!tags.data.value && tags.error.value" state="failed" @retry="tags.reload()" />
       <LoadState
         v-else-if="tags.data.value && tags.data.value.length === 0"

@@ -1,13 +1,17 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ElMessage } from 'element-plus'
 import { useCodeBlocks } from './useCodeBlocks'
 import { copyText } from '../utils/clipboard'
-import { useToast } from './useToast'
 
 vi.mock('../utils/clipboard', () => ({ copyText: vi.fn() }))
+vi.mock('element-plus', () => ({
+  ElMessage: vi.fn(),
+}))
 
 const copyTextMock = vi.mocked(copyText)
+const ElMessageMock = vi.mocked(ElMessage)
 
 /** 一段正文，articleRef 指向放正文的位置，html 的值变化时正文重新显示。 */
 function mountCodeBlocks(html: string) {
@@ -63,8 +67,7 @@ describe('正文中的代码块', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(copyTextMock).toHaveBeenCalledWith('body { color: red; }')
-    const toast = useToast()
-    expect(toast.message.value).toBe('代码已复制到剪贴板')
+    expect(ElMessageMock).toHaveBeenCalledWith({ message: '代码已复制到剪贴板', type: 'success', grouping: true, duration: 2200 })
     expect(wrapper.find('button[data-copy-code]').text()).toBe('已复制')
 
     await vi.advanceTimersByTimeAsync(2000)
@@ -77,6 +80,6 @@ describe('正文中的代码块', () => {
     await vi.waitFor(() => expect(wrapper.find('.code-block-wrap').exists()).toBe(true))
 
     await wrapper.find('button[data-copy-code]').trigger('click')
-    await vi.waitFor(() => expect(useToast().message.value).toBe('复制失败'))
+    await vi.waitFor(() => expect(ElMessageMock).toHaveBeenCalledWith({ message: '复制失败', type: 'error', grouping: true, duration: 2200 }))
   })
 })

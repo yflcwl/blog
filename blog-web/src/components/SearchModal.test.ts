@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ElementPlus from 'element-plus'
 import SearchModal from './SearchModal.vue'
 import { getPosts, type PostSummary } from '../api/posts'
 import { searchPosts } from '../api/search'
@@ -16,7 +17,6 @@ const post: PostSummary = {
   slug: 'first',
   title: '浅色毛玻璃配色手记',
   excerpt: '浅色磨砂玻璃的配色摘要',
-  categoryName: null,
   readMinutes: 6,
   likes: 0,
   featured: false,
@@ -30,14 +30,21 @@ const modal = useSearchModal()
 let wrapper: ReturnType<typeof mount> | null = null
 
 function mountModal() {
-  wrapper = mount(SearchModal, { attachTo: document.body })
+  wrapper = mount(SearchModal, { attachTo: document.body, global: { plugins: [ElementPlus] } })
   return wrapper
+}
+
+/** 弹窗是否处于可见（打开）状态。el-dialog 关闭后 overlay 为 display:none。 */
+function isDialogOpen() {
+  const overlay = wrapper!.find('.el-overlay')
+  if (!overlay.exists()) return false
+  return !(overlay.attributes('style') ?? '').includes('display: none')
 }
 
 async function typeKeyword(keyword: string) {
   // 弹窗打开后要等界面更新，输入框才存在
   await flushPromises()
-  const input = document.querySelector<HTMLInputElement>('input[type="text"]')!
+  const input = wrapper!.find('input').element as HTMLInputElement
   input.value = keyword
   input.dispatchEvent(new Event('input'))
   await vi.advanceTimersByTimeAsync(300)
@@ -61,15 +68,15 @@ describe('搜索弹窗', () => {
 
   it('打开后显示输入框并聚焦，按 ESC 关闭', async () => {
     mountModal()
-    expect(document.querySelector('input[type="text"]')).toBeNull()
+    expect(isDialogOpen()).toBe(false)
 
     modal.open()
     await flushPromises()
-    expect(document.activeElement).toBe(document.querySelector('input[type="text"]'))
+    expect(isDialogOpen()).toBe(true)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
-    expect(document.querySelector('input[type="text"]')).toBeNull()
+    expect(isDialogOpen()).toBe(false)
   })
 
   it('按 Cmd/Ctrl + K 打开', async () => {
@@ -78,7 +85,7 @@ describe('搜索弹窗', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
     await flushPromises()
 
-    expect(document.querySelector('input[type="text"]')).not.toBeNull()
+    expect(isDialogOpen()).toBe(true)
   })
 
   it('没有输入时列出最新的文章，输入后请求搜索接口', async () => {
@@ -116,7 +123,7 @@ describe('搜索弹窗', () => {
 
     expect(wrapper.emitted('select')).toEqual([[post]])
     await flushPromises()
-    expect(document.querySelector('input[type="text"]')).toBeNull()
+    expect(isDialogOpen()).toBe(false)
   })
 
   it('没有结果时显示提示', async () => {

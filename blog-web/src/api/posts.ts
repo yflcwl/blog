@@ -1,12 +1,12 @@
 import { http } from './http'
+import type { PageResult } from './types'
 
-/** 文章列表中的一项。编号和分类编号是字符串，因为雪花编号超出了 JavaScript 能精确表示的整数范围。 */
+/** 文章列表中的一项。编号是字符串，因为雪花编号超出了 JavaScript 能精确表示的整数范围。 */
 export interface PostSummary {
   id: string
   slug: string
   title: string
   excerpt: string
-  categoryName: string | null
   readMinutes: number
   likes: number
   featured: boolean
@@ -27,13 +27,6 @@ export interface PostDetail extends PostSummary {
   next: PostBrief | null
 }
 
-export interface PageResult<T> {
-  list: T[]
-  page: number
-  size: number
-  total: number
-}
-
 export interface LikeResult {
   liked: boolean
   likes: number
@@ -41,8 +34,6 @@ export interface LikeResult {
 
 export interface PostFilters {
   page: number
-  /** 分类的地址名。 */
-  category?: string
   /** 标签名称。 */
   tag?: string
 }
@@ -52,9 +43,6 @@ export const PAGE_SIZE = 10
 
 export function getPosts(filters: PostFilters) {
   const query = new URLSearchParams({ page: String(filters.page), size: String(PAGE_SIZE) })
-  if (filters.category) {
-    query.set('category', filters.category)
-  }
   if (filters.tag) {
     query.set('tag', filters.tag)
   }
@@ -65,7 +53,29 @@ export function getPost(slug: string) {
   return http.get<PostDetail>(`/api/posts/${encodeURIComponent(slug)}`)
 }
 
-/** 点赞或取消点赞，由接口根据浏览器标识判断是哪一种。 */
-export function toggleLike(postId: string, clientId: string) {
-  return http.post<LikeResult>(`/api/posts/${postId}/like`, { clientId })
+/** 一条评论。 */
+export interface CommentItem {
+  id: string
+  username: string
+  content: string
+  createdAt: string
+}
+
+/** 点赞或取消点赞，由接口根据读者账号判断是哪一种。需要登录。 */
+export function toggleLike(postId: string, token: string) {
+  return http.post<LikeResult>(`/api/posts/${postId}/like`, undefined, {
+    Authorization: `Bearer ${token}`,
+  })
+}
+
+/** 一篇文章的全部评论。 */
+export function getComments(postId: string) {
+  return http.get<CommentItem[]>(`/api/posts/${postId}/comments`)
+}
+
+/** 发表评论。需要登录。 */
+export function addComment(postId: string, content: string, token: string) {
+  return http.post<CommentItem>(`/api/posts/${postId}/comments`, { content }, {
+    Authorization: `Bearer ${token}`,
+  })
 }

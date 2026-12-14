@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useSiteStore } from '../stores/site'
 import { useSearchModal } from '../composables/useSearchModal'
+import { useReaderStore } from '../stores/reader'
 import { lastListRoute } from '../stores/navigation'
 import { activeNav, LIST_ROUTES } from '../router/navState'
 
 const site = useSiteStore()
+const reader = useReaderStore()
 const route = useRoute()
 const { open } = useSearchModal()
 
@@ -22,10 +24,10 @@ const current = computed(() => activeNav(route, lastListRoute.value))
     >
       <RouterLink
         to="/"
-        class="flex items-center gap-2.5 pl-1.5 pr-2 py-1 rounded-full hover:bg-white/60 transition-colors shrink-0"
+        class="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-white/60 transition-colors shrink-0"
       >
-        <span class="w-2.5 h-2.5 rounded-full brand-dot"></span>
-        <span v-if="site.site.name" class="font-serif text-sm sm:text-base font-semibold text-inkHeading tracking-tight">
+        <span class="w-2.5 h-2.5 rounded-full brand-dot shrink-0"></span>
+        <span v-if="site.site.name" class="text-sm sm:text-[15px] font-bold text-inkHeading tracking-tight">
           {{ site.site.name }}
         </span>
       </RouterLink>
@@ -38,7 +40,7 @@ const current = computed(() => activeNav(route, lastListRoute.value))
           class="px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all"
           :class="
             current === name
-              ? 'bg-glacierPrimary text-white shadow-sm'
+              ? 'bg-glacierPrimary text-white shadow-sm shadow-glacierPrimary/25'
               : 'text-inkBody hover:text-glacierPrimary hover:bg-white/70'
           "
         >
@@ -62,6 +64,26 @@ const current = computed(() => activeNav(route, lastListRoute.value))
         </svg>
         <span class="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100/90 text-inkMuted">⌘K</span>
       </button>
+
+      <!-- 读者登录态：未登录显示登录入口，已登录显示用户名和退出 -->
+      <template v-if="reader.isLoggedIn">
+        <span class="hidden sm:inline text-xs font-medium text-inkHeading px-2">{{ reader.username }}</span>
+        <button
+          type="button"
+          class="text-xs font-medium px-2.5 py-1.5 rounded-full hover:bg-white/70 text-inkMuted hover:text-inkHeading transition cursor-pointer shrink-0"
+          @click="reader.logout()"
+        >
+          退出
+        </button>
+      </template>
+      <template v-else>
+        <RouterLink
+          to="/login"
+          class="text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-full bg-white/50 hover:bg-white/85 text-inkHeading hover:text-glacierPrimary border border-slate-300/75 hover:border-glacierPrimary/45 backdrop-blur-sm transition-all whitespace-nowrap shrink-0"
+        >
+          登录
+        </RouterLink>
+      </template>
     </div>
   </header>
 </template>

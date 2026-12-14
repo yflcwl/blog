@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, http } from './http'
+import { ApiError, http, setRequestHeaders, setUnauthorizedHandler } from './http'
 
 function respondWith(status: number, body: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }))
@@ -8,6 +8,8 @@ function respondWith(status: number, body: unknown) {
 describe('http 请求封装', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    setRequestHeaders({})
+    setUnauthorizedHandler(null)
   })
 
   it('code 为 0 时返回 data', async () => {
@@ -52,5 +54,40 @@ describe('http 请求封装', () => {
     expect(init.method).toBe('POST')
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json')
     expect(init.body).toBe(JSON.stringify({ clientId: 'a' }))
+  })
+
+  it('上传 FormData 时不设置 JSON 内容类型，并在后台接口保留认证头', async () => {
+    const fetchMock = respondWith(200, { code: 0, message: 'ok', data: { url: 'https://cdn.example.com/a.png' } })
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer t-1' })
+    const form = new FormData()
+    form.append('file', new File(['x'], 'a.png', { type: 'image/png' }))
+
+    await http.post('/api/admin/uploads', form)
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(path).toBe('/api/admin/uploads')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(form)
+    const headers = init.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer t-1')
+    expect(headers['Content-Type']).toBeUndefined()
+  })
+
+  it('公开接口不附带管理员认证头，读者端 401 不触发管理员登出回调', async () => {
+    const fetchMock = respondWith(401, { code: 2000, message: '未登录', data: null })
+    const onAdminUnauthorized = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer admin-token' })
+    setUnauthorizedHandler(onAdminUnauthorized)
+
+    await http.post('/api/auth/login', { account: 'u', password: 'bad' }).catch(() => {})
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+    expect(onAdminUnauthorized).not.toHaveBeenCalled()
+
+    await http.get('/api/admin/posts').catch(() => {})
+    expect(onAdminUnauthorized).toHaveBeenCalledTimes(1)
   })
 })

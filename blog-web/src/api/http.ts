@@ -19,23 +19,35 @@ export class ApiError extends Error {
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-/** 附加在每次请求上的请求头，由登录状态维护。 */
-let extraHeaders: Record<string, string> = {}
+/** 附加在后台管理请求（/api/admin/）上的请求头，由管理员登录状态维护。 */
+let adminHeaders: Record<string, string> = {}
 
 /** 响应不是接口格式或后端不可达时的错误码。 */
 const NO_CODE = -1
 
-/** 收到未登录响应时的回调，由登录状态设置。 */
-let onUnauthorized: (() => void) | null = null
+/** 后台管理请求收到 401 未登录响应时的回调，由管理员登录状态设置。 */
+let onAdminUnauthorized: (() => void) | null = null
 
 /**
  * 发送请求并返回 data。
  * 后端返回非 0 的 code、响应不是接口格式、网络不通，这三种情况都抛出 ApiError。
+ * 仅对 /api/admin/ 前缀的请求自动附带管理员认证头并触发管理员 401 登出回调，
+ * 避免公开接口多余鉴权，也避免读者端 401 误登出管理员。
  */
-export async function request<T>(path: string, method: HttpMethod = 'GET', body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { ...extraHeaders }
-  let payload: string | undefined
-  if (body !== undefined) {
+export async function request<T>(
+  path: string,
+  method: HttpMethod = 'GET',
+  body?: unknown,
+  perRequestHeaders?: Record<string, string>,
+): Promise<T> {
+  const isAdminRequest = path.startsWith('/api/admin/')
+  const headers: Record<string, string> = isAdminRequest
+    ? { ...adminHeaders, ...perRequestHeaders }
+    : { ...perRequestHeaders }
+  let payload: string | FormData | undefined
+  if (body instanceof FormData) {
+    payload = body
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
@@ -51,8 +63,8 @@ export async function request<T>(path: string, method: HttpMethod = 'GET', body?
   } catch {
     envelope = null
   }
-  if (response.status === 401) {
-    onUnauthorized?.()
+  if (response.status === 401 && isAdminRequest) {
+    onAdminUnauthorized?.()
   }
   if (envelope && envelope.code === 0 && response.ok) {
     return envelope.data
@@ -62,17 +74,18 @@ export async function request<T>(path: string, method: HttpMethod = 'GET', body?
 
 export const http = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) => request<T>(path, 'POST', body),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>(path, 'POST', body, headers),
   put: <T>(path: string, body?: unknown) => request<T>(path, 'PUT', body),
   delete: <T>(path: string) => request<T>(path, 'DELETE'),
 }
 
-/** 设置之后每个请求都会带上的请求头，例如登录令牌。 */
+/** 设置之后后台请求（/api/admin/）都会带上的请求头，例如管理员登录令牌。 */
 export function setRequestHeaders(headers: Record<string, string>) {
-  extraHeaders = { ...headers }
+  adminHeaders = { ...headers }
 }
 
-/** 设置收到未登录响应时的处理，例如跳转到登录页。 */
+/** 设置后台请求收到未登录响应时的处理，例如清空管理员登录状态。 */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
-  onUnauthorized = handler
+  onAdminUnauthorized = handler
 }

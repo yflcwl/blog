@@ -1,10 +1,15 @@
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clientId, readLikedIds, useLike } from './useLike'
+import { readLikedIds, useLike } from './useLike'
 import { toggleLike } from '../api/posts'
+import { useReaderStore } from '../stores/reader'
 
 vi.mock('../api/posts', () => ({ toggleLike: vi.fn() }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn(), currentRoute: { value: { fullPath: '/posts/p1' } } }),
+}))
 
 const toggleLikeMock = vi.mocked(toggleLike)
 
@@ -25,6 +30,7 @@ function mountLike() {
 describe('点赞', () => {
   beforeEach(() => {
     localStorage.clear()
+    setActivePinia(createPinia())
     toggleLikeMock.mockReset()
   })
 
@@ -44,27 +50,24 @@ describe('点赞', () => {
     expect(readLikedIds(localStorage)).toEqual([])
   })
 
-  it('浏览器标识只生成一次，长度不超过接口允许的 64 个字符', () => {
-    const first = clientId(localStorage)
-
-    expect(clientId(localStorage)).toBe(first)
-    expect(first.length).toBeLessThanOrEqual(64)
-    expect(first.length).toBeGreaterThan(0)
-  })
-
   it('点赞成功后更新状态并记住这篇文章', async () => {
+    // 先让读者处于登录态
+    const reader = useReaderStore()
+    reader.token = 'reader-token'
     toggleLikeMock.mockResolvedValue({ liked: true, likes: 11 })
     const { like } = mountLike()
 
     await like.toggle()
 
-    expect(toggleLikeMock).toHaveBeenCalledWith('p1', clientId(localStorage))
+    expect(toggleLikeMock).toHaveBeenCalledWith('p1', 'reader-token')
     expect(like.liked.value).toBe(true)
     expect(like.likes.value).toBe(11)
     expect(readLikedIds(localStorage)).toEqual(['p1'])
   })
 
   it('再点一次是取消点赞，并从记录中移除', async () => {
+    const reader = useReaderStore()
+    reader.token = 'reader-token'
     localStorage.setItem('blog.likedPostIds', JSON.stringify(['p1']))
     toggleLikeMock.mockResolvedValue({ liked: false, likes: 10 })
     const { like } = mountLike()
@@ -77,6 +80,8 @@ describe('点赞', () => {
   })
 
   it('请求失败时保持原来的状态', async () => {
+    const reader = useReaderStore()
+    reader.token = 'reader-token'
     toggleLikeMock.mockRejectedValue(new Error('网络连接失败'))
     const { like } = mountLike()
 

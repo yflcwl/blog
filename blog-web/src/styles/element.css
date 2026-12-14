@@ -1,0 +1,56 @@
+/* Element Plus 主题变量覆盖：把品牌色统一到冰川蓝 #05A5FA / 青 #66D4C8。
+   变量名对应 element-plus 的 CSS 变量，覆盖在 :root 即可全局生效。 */
+
+:root {
+  --el-color-primary: #05a5fa;
+  --el-color-primary-light-3: #4dbcfb;
+  --el-color-primary-light-5: #82d2fc;
+  --el-color-primary-light-7: #b7e8fe;
+  --el-color-primary-light-8: #d2f1fe;
+  --el-color-primary-light-9: #e8f8ff;
+  --el-color-primary-dark-2: #0484c8;
+
+  --el-color-success: #66d4c8;
+  --el-color-danger: #f56c6c;
+  --el-color-warning: #e6a23c;
+  --el-color-error: #f56c6c;
+  --el-color-info: #64748b;
+
+  --el-border-radius-base: 10px;
+  --el-font-family: "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+}
+
+/* Element Plus 的 reset 没有设置 box-sizing，而项目原子类（如 min-h-dvh + py-8）
+   依赖 border-box 让 padding 计入高度。没有它会导致容器高度 = 100dvh + padding 而溢出滚动条。 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Element Plus 的 reset 没有清除浏览器默认的 body 边距（tailwind reset 会做），
+   这会导致页面出现多余的滚动条。这里补齐。 */
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+/* Element Plus 的 preflight 会给 <a> 加下划线，而本项目沿用「链接无下划线」的设计规范。
+   全局恢复无下划线，悬停等交互由各组件的 class 自行控制。 */
+a {
+  text-decoration: none;
+}
+
+/* Element Plus 的 reset 只重置了 button 的 font-family，没有像 tailwind reset 那样去掉
+   浏览器默认的 background/border/padding。这里补齐，避免裸 <button> 出现灰底凸起的默认样式。
+   （项目中裸 button 的视觉完全由各自的 class 控制，如 NavBar 的搜索、退出按钮） */
+button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

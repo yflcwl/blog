@@ -1,5 +1,5 @@
 import { ref, shallowRef, watch, type WatchSource } from 'vue'
-import type { ApiError } from '../api/http'
+import { ApiError } from '../api/http'
 
 /** 按 trigger 的取值请求数据。trigger 变化时重新请求；请求期间保留上一次的结果，页面不会闪空。 */
 export function useFetch<T>(trigger: WatchSource, load: () => Promise<T>) {
@@ -22,8 +22,10 @@ export function useFetch<T>(trigger: WatchSource, load: () => Promise<T>) {
       }
     } catch (cause) {
       if (current === request) {
-        // load 只通过 request 发请求，它抛出的一定是 ApiError
-        error.value = cause as ApiError
+        // 正常情况下 load 抛出 ApiError；其他异常也统一成同一种错误
+        error.value = cause instanceof ApiError
+          ? cause
+          : new ApiError(-1, cause instanceof Error ? cause.message : '请求失败', 0)
       }
     } finally {
       if (current === request) {

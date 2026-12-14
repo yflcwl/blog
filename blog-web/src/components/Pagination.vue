@@ -1,13 +1,13 @@
 <template>
   <nav v-if="pages > 1" class="flex flex-wrap items-center justify-center gap-2" aria-label="翻页">
-    <PillButton :disabled="page <= 1" @click="go(page - 1)">← 上一页</PillButton>
+    <PillButton :disabled="page <= 1" @click="go(page - 1)">← </PillButton>
     <template v-for="(item, index) in items" :key="index">
       <PillButton v-if="item.kind === 'page'" :active="item.page === page" @click="go(item.page)">
         {{ item.page }}
       </PillButton>
       <span v-else class="px-1 text-sm text-inkMuted">…</span>
     </template>
-    <PillButton :disabled="page >= pages" @click="go(page + 1)">下一页 →</PillButton>
+    <PillButton :disabled="page >= pages" @click="go(page + 1)"> →</PillButton>
   </nav>
 </template>
 

@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     // 开发时前端由 Vite 提供，接口请求转发给本机的后端
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': 'http://localhost:8172',
     },
   },
   test: {

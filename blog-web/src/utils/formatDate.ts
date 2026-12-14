@@ -11,3 +11,10 @@ export function formatMonthDay(isoTime: string | null | undefined): string {
   const date = formatDate(isoTime)
   return date ? date.slice(5) : ''
 }
+
+/** 后台列表显示日期和时间，精确到分钟。 */
+export function formatDateTime(isoTime: string | null | undefined): string {
+  const date = formatDate(isoTime)
+  const time = isoTime?.match(/T(\d{2}:\d{2})/)?.[1] ?? ''
+  return time ? `${date} ${time}` : date
+}

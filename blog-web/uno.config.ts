@@ -5,9 +5,8 @@ export default defineConfig({
   presets: [presetWind3()],
   theme: {
     fontFamily: {
-      sans: '"Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif',
-      serif: '"Noto Serif SC", "Songti SC", Georgia, serif',
-      mono: '"JetBrains Mono", monospace',
+      sans: '"Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
+      mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     },
     colors: {
       glacierPrimary: '#05A5FA',

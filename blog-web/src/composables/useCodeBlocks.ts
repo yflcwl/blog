@@ -72,7 +72,7 @@ export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string
       return
     }
     const copied = await copyText(code.textContent ?? '')
-    showToast(copied ? '代码已复制到剪贴板' : '复制失败')
+    showToast(copied ? '代码已复制到剪贴板' : '复制失败', copied ? 'success' : 'error')
     if (!copied) {
       return
     }

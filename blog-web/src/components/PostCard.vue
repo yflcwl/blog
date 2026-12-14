@@ -3,21 +3,33 @@
     :to="{ name: 'post', params: { slug: post.slug } }"
     class="glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-5 group"
   >
-    <div class="space-y-3">
-      <div>
+    <div class="space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
         <span
-          v-if="post.categoryName"
-          class="inline-block px-2.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F5257] text-xs font-medium"
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium"
+          :class="category.pillClass"
         >
-          {{ post.categoryName }}
+          <span class="w-1.5 h-1.5 rounded-full" :class="category.dotClass"></span>
+          {{ category.label }}
+        </span>
+        <span
+          v-if="extraTagCount > 0"
+          class="font-mono text-[11px] text-inkMuted"
+        >
+          +{{ extraTagCount }}
         </span>
       </div>
-      <h3 class="font-serif text-lg sm:text-xl font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors leading-snug">
+
+      <h3
+        class="text-lg sm:text-[19px] font-bold text-inkHeading group-hover:text-glacierPrimary transition-colors leading-snug tracking-tight"
+      >
         {{ post.title }}
       </h3>
+
       <p class="text-sm text-inkBody leading-relaxed line-clamp-2">{{ post.excerpt }}</p>
     </div>
-    <div class="pt-3 border-t border-slate-200/60 flex items-center justify-between text-xs font-mono text-inkMuted">
+
+    <div class="pt-3.5 border-t border-slate-200/55 flex items-center justify-between text-xs font-mono text-inkMuted">
       <span>{{ formatDate(post.publishedAt) }}</span>
       <span v-if="post.readMinutes > 0">约 {{ post.readMinutes }} 分钟</span>
     </div>
@@ -25,11 +37,16 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PostSummary } from '../api/posts'
+import { getCategoryBadge } from '../utils/categoryStyle'
 import { formatDate } from '../utils/formatDate'
 
-defineProps<{
+const props = defineProps<{
   post: PostSummary
 }>()
+
+const category = computed(() => getCategoryBadge(props.post.tags))
+const extraTagCount = computed(() => Math.max(0, (props.post.tags?.length ?? 0) - 1))
 </script>

@@ -7,10 +7,10 @@ describe('Markdown 预览渲染', () => {
     expect(renderMarkdown('正文')).toContain('<p>正文</p>')
   })
 
-  it('给代码块上色并标注语言', () => {
+  it('为代码块保留语言类名供 useCodeBlocks 高亮', () => {
     const html = renderMarkdown('```js\nconst a = 1\n```')
     expect(html).toContain('language-js')
-    expect(html).toContain('hljs')
+    expect(html).toContain('<pre><code')
   })
 
   it('不解析原始 HTML，防止注入', () => {

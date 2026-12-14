@@ -6,7 +6,6 @@ export interface ArchivePost {
   slug: string
   title: string
   publishedAt: string | null
-  categoryName: string | null
 }
 
 export interface ArchiveMonth {

@@ -1,7 +1,7 @@
 <template>
   <div class="view-enter max-w-3xl mx-auto space-y-8">
     <section class="glass-panel rounded-3xl p-7 sm:p-9 space-y-2">
-      <h1 class="font-serif text-2xl sm:text-3xl font-semibold text-inkHeading">文章归档</h1>
+      <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">文章归档</h1>
     </section>
 
     <LoadState
@@ -40,15 +40,9 @@
             ></span>
             <span class="flex items-baseline gap-3.5 min-w-0">
               <span class="font-mono text-xs text-inkMuted shrink-0">{{ formatMonthDay(post.publishedAt) }}</span>
-              <span class="font-serif text-base font-medium text-inkHeading group-hover:text-glacierPrimary transition-colors truncate">
+              <span class="text-base font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors truncate">
                 {{ post.title }}
               </span>
-            </span>
-            <span
-              v-if="post.categoryName"
-              class="text-xs px-2.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F5257] self-start sm:self-auto shrink-0"
-            >
-              {{ post.categoryName }}
             </span>
           </RouterLink>
         </div>

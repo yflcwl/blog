@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPost, getPosts, toggleLike } from './posts'
+import { addComment, getPost, getPosts, toggleLike } from './posts'
 
 function respondWith(data: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 0, message: 'ok', data })))
@@ -24,13 +24,13 @@ describe('文章接口', () => {
     expect(requestedUrl(fetchMock)).toBe('/api/posts?page=2&size=10')
   })
 
-  it('按分类和标签筛选时写进地址参数，中文会被编码', async () => {
+  it('按标签筛选时写进地址参数，中文会被编码', async () => {
     const fetchMock = respondWith({ list: [], page: 1, size: 10, total: 0 })
     vi.stubGlobal('fetch', fetchMock)
 
-    await getPosts({ page: 1, category: 'design', tag: '设计' })
+    await getPosts({ page: 1, tag: '设计' })
 
-    expect(requestedUrl(fetchMock)).toBe('/api/posts?page=1&size=10&category=design&tag=%E8%AE%BE%E8%AE%A1')
+    expect(requestedUrl(fetchMock)).toBe('/api/posts?page=1&size=10&tag=%E8%AE%BE%E8%AE%A1')
   })
 
   it('按地址名读取一篇的详情', async () => {
@@ -41,13 +41,26 @@ describe('文章接口', () => {
     expect(requestedUrl(fetchMock)).toBe('/api/posts/first-post')
   })
 
-  it('点赞时在请求体中带上浏览器标识', async () => {
+  it('点赞时在请求头带上读者令牌', async () => {
     const fetchMock = respondWith({ liked: true, likes: 1 })
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(toggleLike('p1', 'browser-1')).resolves.toEqual({ liked: true, likes: 1 })
+    await expect(toggleLike('p1', 'reader-token')).resolves.toEqual({ liked: true, likes: 1 })
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.method).toBe('POST')
-    expect(init.body).toBe(JSON.stringify({ clientId: 'browser-1' }))
+    const headers = init.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer reader-token')
+  })
+
+  it('发表评论时在请求头带上读者令牌', async () => {
+    const fetchMock = respondWith({ id: 'c1', username: '小明', content: '好文', createdAt: '2026-12-13T16:00:00' })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await addComment('p1', '好文', 'reader-token')
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(init.method).toBe('POST')
+    const headers = init.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer reader-token')
+    expect(init.body).toBe(JSON.stringify({ content: '好文' }))
   })
 })

@@ -1,17 +1,33 @@
 <template>
-  <button
-    type="button"
-    class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white/70"
-    :class="active ? 'bg-glacierPrimary text-white shadow-sm' : 'bg-white/70 hover:bg-white text-inkBody border border-white/90'"
+  <el-button
+    :type="active ? 'primary' : 'default'"
+    round
+    size="small"
+    :disabled="disabled"
+    class="pill-button"
   >
     <slot></slot>
-  </button>
+  </el-button>
 </template>
 
 <script setup lang="ts">
-// 分类筛选和翻页共用的胶囊按钮
+// 筛选、翻页共用的胶囊按钮
 defineProps<{
   active?: boolean
   disabled?: boolean
 }>()
 </script>
+
+<style scoped>
+.pill-button {
+  --el-button-bg-color: rgba(255, 255, 255, 0.7);
+  --el-button-border-color: rgba(255, 255, 255, 0.9);
+  --el-button-text-color: var(--text-body);
+  --el-button-hover-bg-color: #ffffff;
+  --el-button-hover-border-color: var(--color-secondary);
+  --el-button-hover-text-color: var(--text-heading);
+  font-weight: 500;
+  font-size: 12px;
+  padding: 8px 16px;
+}
+</style>
