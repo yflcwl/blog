@@ -1,0 +1,64 @@
+# 博客项目编排文件（1Panel 可直接导入，或在服务器上用 docker compose 启动）
+#
+# 说明：
+# - 数据库复用 1Panel 已安装的 MySQL 容器（默认容器名 mysql，网络 1panel-network）。
+#   后端加入 1panel-network，通过容器名 mysql 直接连接。
+# - 前端 Nginx 通过服务名 blog-api 反代后端，无需暴露后端端口到公网。
+# - 部署前请把下方占位符替换成真实值，或直接在 1Panel 容器设置里填环境变量。
+
+services:
+  blog-api:
+    build:
+      context: ./blog-api
+      dockerfile: Dockerfile
+    container_name: blog-api
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # ===== 数据库连接（必填，替换成你的 MySQL 信息）=====
+      # mysql 即 1Panel MySQL 容器名；如你的 MySQL 容器名不同请修改
+      BLOG_DB_URL: jdbc:mysql://blog-mysql8:3306/blog?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      BLOG_DB_USERNAME:
+      BLOG_DB_PASSWORD:
+      # ===== JWT 密钥（必填，生产环境换成随机长字符串）=====
+      BLOG_JWT_SECRET: ${BLOG_JWT_SECRET}
+      # ===== 邮件（注册验证码，可选）=====
+      SMTP_HOST: smtp.qq.com
+      SMTP_PORT: "465"
+      SMTP_USERNAME:
+      SMTP_PASSWORD:
+      # ===== 图片存储 OSS（必填，通过部署环境变量或 .env 提供，不要把真实密钥提交到仓库）=====
+      BLOG_OSS_ENDPOINT: ${BLOG_OSS_ENDPOINT}
+      BLOG_OSS_BUCKET: ${BLOG_OSS_BUCKET}
+      BLOG_OSS_ACCESS_KEY_ID: ${BLOG_OSS_ACCESS_KEY_ID}
+      BLOG_OSS_ACCESS_KEY_SECRET: ${BLOG_OSS_ACCESS_KEY_SECRET}
+      BLOG_OSS_PUBLIC_BASE_URL: ${BLOG_OSS_PUBLIC_BASE_URL}
+      BLOG_OSS_PREFIX: ${BLOG_OSS_PREFIX:-blog}
+    volumes:
+      - blog-uploads:/app/uploads
+    networks:
+      - blog-net
+      - 1panel-network
+
+  blog-web:
+    build:
+      context: ./blog-web
+      dockerfile: Dockerfile
+    container_name: blog-web
+    restart: unless-stopped
+    ports:
+      - "8172:80"
+    networks:
+      - blog-net
+    depends_on:
+      - blog-api
+
+volumes:
+  blog-uploads:
+
+networks:
+  blog-net:
+    driver: bridge
+  # 复用 1Panel 已创建的网络，让后端能访问 1Panel 的 MySQL 容器
+  1panel-network:
+    external: true

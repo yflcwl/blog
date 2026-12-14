@@ -1,0 +1,19 @@
+.git
+.idea
+*.iml
+
+# 后端
+target/
+**/target/
+
+# 前端
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# 其他
+docs/
+uploads/
+.env
+*.log
