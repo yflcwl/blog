@@ -1,7 +1,7 @@
 # 个人博客 · 实施计划
 
 状态：执行中
-最后更新：2026-12-13
+最后更新：2026-12-14
 依据：`docs/01-design.md`（已确认）
 
 ## 0. 怎么使用这份计划
@@ -130,7 +130,7 @@ D:/JavaProject/blog
 
 **任务 1.5 接口模块与启动类**
 - 文件：`blog-api/pom.xml`、`blog-api/src/main/java/com/blog/BlogApiApplication.java`、`blog-api/src/main/resources/application.yml`、`application-dev.yml`、`application-prod.yml`
-- 做法：启动类放在根包 `com.blog`，这样四个模块中的组件都会被扫描到。`blog-api` 依赖 `blog-service`、`spring-boot-starter-webmvc`、`spring-boot-starter-actuator`。`application.yml` 包含站点配置（站名、作者名、关于页内容，值留空）、上传目录、后台初始账号、令牌密钥，端口 8080。`application-dev.yml` 包含数据库连接信息，这个文件不纳入 git，仓库中提交留空的模板 `application-dev.example.yml`。不指定环境时默认使用开发环境。`application-prod.yml` 的数据库连接信息、后台初始密码、令牌密钥从环境变量读取。
+- 做法：启动类放在根包 `com.blog`，这样四个模块中的组件都会被扫描到。`blog-api` 依赖 `blog-service`、`spring-boot-starter-webmvc`、`spring-boot-starter-actuator`。`application.yml` 包含站点配置（站名、作者名、关于页内容，值留空）、上传目录、令牌密钥，端口 8080。`application-dev.yml` 包含数据库连接信息，这个文件不纳入 git，仓库中提交留空的模板 `application-dev.example.yml`。不指定环境时默认使用开发环境。`application-prod.yml` 的数据库连接信息和令牌密钥从环境变量读取。
 - 验证：`mvn -q compile` 通过。
 
 **任务 1.6 启动并连接 MySQL**
@@ -221,10 +221,9 @@ D:/JavaProject/blog
 - 做法：公开接口、健康检查、上传文件的访问、前端静态文件不需要登录；`/api/admin/**` 需要登录。不使用会话，不启用跨站请求伪造防护（接口不依赖 Cookie）。安装后先核对 Spring Security 7 中配置类的写法。
 - 验证：测试覆盖：未登录访问 `/api/admin/posts` 返回 401；未登录访问公开接口返回 200。
 
-**任务 4.2 创建初始账号**
-- 文件：`blog-api/.../security/AdminUserInitializer.java`、`blog-service/.../AdminUserService.java` 及测试
-- 做法：启动时如果 `admin_user` 表为空，按配置文件中的用户名和密码创建账号，密码以哈希形式保存。表不为空时不做任何事。
-- 验证：测试覆盖：空表启动后有一条账号；再次启动后仍然只有一条；数据库中的密码不等于明文。
+**任务 4.2 后台账号**
+- 做法：后台账号由数据库迁移带入或手工插入创建。应用启动时不读取账号配置，也不自动创建账号。
+- 验证：迁移后的 `user` 表中有 `role = 'ADMIN'` 的可用账号；应用启动后账号数量不变。
 
 **任务 4.3 登录与限流**
 - 文件：`blog-api/.../security/AuthController.java`、`TokenService.java`、`LoginAttemptLimiter.java` 及测试
@@ -505,7 +504,7 @@ D:/JavaProject/blog
 
 执行中与原计划不同的地方：
 
-- 认证相关的类都放在 `blog-api` 的 `com.blog.api.security` 包中（令牌签发、登录限流、退出时的撤销表检查、初始账号创建），没有再单独写 `AdminUserService`。登录接口本身不要求登录，其余后台接口都要求。
+- 认证相关的类都放在 `blog-api` 的 `com.blog.api.security` 包中（令牌签发、登录限流、退出时的撤销表检查），没有再单独写 `AdminUserService`。登录接口本身不要求登录，其余后台接口都要求。
 - 工作副本表增加“是否置顶”字段。原设计只能读取置顶状态，没有地方可以设置它。`V1__init.sql` 在应用到任何长期使用的数据库之前做了这次修改。
 - 文章标题的锚点使用顺序编号（`h-1`、`h-2`……），因为中文标题无法生成有意义的英文锚点。
 - 标签表没有地址名字段，筛选时直接使用标签名称。
@@ -535,7 +534,7 @@ D:/JavaProject/blog
 
 本机启动后端时要注意：`mvn -pl blog-api spring-boot:run` 使用的是 Maven 本地仓库中已安装的 `blog-service` 等模块，修改这些模块后需要先执行 `mvn install -DskipTests` 再启动，否则运行的仍是旧代码。
 
-本机开发库中写入了 12 篇样例文章（原型中的 6 篇和 6 篇短文）和 3 个分类，用于核对页面。写入脚本为 `scripts/seed-sample.mjs`，正式使用前可以删除这些数据。`application-dev.yml` 中的站名、首屏标题和说明、关于页内容取自原型，请改成你自己的。
+本机开发库中写入了 12 篇样例文章（原型中的 6 篇和 6 篇短文）和 3 个分类，用于核对页面。正式使用前可以删除这些数据。`application-dev.yml` 中的站名、首屏标题和说明、关于页内容取自原型，请改成你自己的。
 
 ### 下一步
 
@@ -552,6 +551,64 @@ D:/JavaProject/blog
 - 编辑器的预览用 `markdown-it` 在浏览器里渲染；正文发布后的正式渲染仍由后端的 flexmark 完成，两者对 Markdown 的支持基本一致。
 - 离开编辑器时若有未保存的修改，通过浏览器的 `beforeunload` 提示，避免误关页面丢内容。
 - 新建文章先创建一个空文章并进入编辑器，标题等字段在编辑器里填写。
+
+### 2026-12-13：分类移除与用户表合并
+
+- `V7__drop_category.sql` 删除文章和草稿的 `category_id`，并删除 `category` 表；后端分类实体、Mapper、服务、接口、前端分类筛选和管理页面同步移除。
+- `V8__merge_admin_user_into_user.sql` 把 `admin_user` 合并到 `user`：`user` 增加 `role`（`ADMIN` / `READER`），允许 `email` 为空，复制后台账号后删除 `admin_user`。
+- 后台登录改为查 `user` 表 `role = 'ADMIN'` 的账号；读者注册和登录限定 `role = 'READER'`。
+- 读者账号不再有 `nickname`，展示统一使用 `username`。
+- 后端 75 个测试、前端 85 个测试通过。
+
+### 2026-12-14：Markdown 导入与图片上传（阿里云 OSS）
+
+- 后端新增 `ImageStorage` 接口（`store(byte[] content, String extension, String contentType)`）与 `OssImageStorage` 实现（阿里云 OSS Java SDK 3.18.2），`UploadService` 负责校验并调用存储接口：只允许 jpg/jpeg/png/gif/webp，单张不超过 5 MB，除扩展名外校验文件头魔数，jpeg 统一存为 jpg。`POST /api/admin/uploads` 需要后台管理员令牌，multipart 字段 `file`，返回 `{ "url": "..." }`。
+- OSS object key 为 `<prefix>/年/月/<UUID>.<扩展名>`，`prefix` 默认 `blog`，上传时设置 `Content-Type` 和长期缓存头；配置通过 `BLOG_OSS_ENDPOINT`、`BLOG_OSS_BUCKET`、`BLOG_OSS_ACCESS_KEY_ID`、`BLOG_OSS_ACCESS_KEY_SECRET`、`BLOG_OSS_PUBLIC_BASE_URL`、`BLOG_OSS_PREFIX` 环境变量提供，OSS 客户端在上传时惰性创建并校验配置，配置缺失返回通用 500。未实现 `/uploads/**` 本地文件映射，数据库只保存 OSS URL，不新增图片表。
+- 前端后台文章列表新增“导入 Markdown”弹窗：取首个一级标题作为标题并移出正文（没有一级标题时使用文件名），识别本地图片引用（忽略 http/https、`//`、`data:`），支持多选、拖入和逐项手动选择并按文件名不区分大小写匹配；确认后上传图片并把路径替换为 OSS URL，再调用新建文章和保存草稿接口创建草稿，跳转编辑器由用户检查，不自动发布；保存草稿失败时尽力删除刚创建的空文章。编辑器支持按钮、粘贴、拖拽上传图片，并在光标位置插入 Markdown 图片语法。
+- 新增测试：后端 `OssImageStorageTest` 2 个、`UploadServiceTest` 8 个、`UploadApiTest` 4 个，`GlobalExceptionHandlerTest` 增加 2 个（共 4 个）；前端测试覆盖 Markdown 解析/匹配/替换、上传封装、导入弹窗流程和编辑器图片上传。
+- 验证：`mvn test` 通过，后端共 91 个测试（blog-common 8、blog-service 18、blog-api 65）；`blog-web` 的 `npm run typecheck`、`npm test`（26 个测试文件、119 个测试）和 `npm run build` 均通过。
+- 文档同步更新 `docs/01-design.md`、`docs/02-plan.md`、`docs/03-api.md`、`docs/deploy.md` 和 `docker-compose.yml`（增加 OSS 环境变量占位，未写入真实密钥）。
+
+### 2026-12-14：Markdown 导入解析改用 markdown-it token 流
+
+- `blog-web/src/utils/markdownImport.ts` 改用已有依赖 `markdown-it` 解析：标题基于首个非空行的 h1 heading token（忽略仅有空白的标题、代码块和引用块内的 `#`），本地图片基于 image token 识别，从而忽略围栏代码、缩进代码和行内代码中的图片示例，并支持引用式图片及其定义行替换；`MarkdownImportDialog.vue` 接口不变，未新增依赖。
+- 补充测试：代码块/行内代码图片示例不识别且替换时不改代码块、引用式图片识别及定义替换、代码块中的 `#` 不当作标题。
+- 验证：`blog-web` 的 `npm run typecheck`、`npm test`（26 个测试文件、133 个测试）和 `npm run build` 均通过；`git diff --check` 通过。
+
+### 2026-12-14：后台标签管理
+
+- 后端新增 `GET/POST /api/admin/tags` 和 `PUT/DELETE /api/admin/tags/{id}`（`AdminTagController`、`TagAdminService`）：`TagMapper.selectAdminTagCounts` 用 `LEFT JOIN` 返回全部标签及已发布未删除文章数（按文章数倒序、名称升序，包含 count=0 的标签），公开 `GET /api/tags` 保持不变。
+- 标签名称去掉首尾空格后不能为空、最长 50 字，重名（忽略大小写）返回 409，不存在或编号格式非法返回 404；所有 `/api/admin/tags` 接口沿用管理员令牌规则，未登录 401、读者令牌 403。
+- 改名更新 `tag.name` 并同步草稿 `post_draft.tags`；删除移除 `post_tag` 关联、草稿中的该标签名和 `tag` 行，文章本身保留。草稿标签文本按现有规则（英文/中文逗号分隔、去空格、去重）解析，忽略大小写匹配，替换或移除后以 `, ` 拼接，仅更新文本有变化的草稿且不改动其他字段和修改时间。
+- 前端新增 `api/adminTags.ts`（列表、新建、改名、删除）和 `pages/admin/AdminTagsView.vue`（列表显示已发布文章数、新建/改名弹窗、删除二次确认、空状态与失败重试）；路由 `/admin/tags`（name `admin-tags`），后台导航增加“标签”入口；`PostEditorView` 的标签选项改用 `listAdminTags()`，包含 count=0 的标签。
+- 新增测试：后端 `AdminTagApiTest` 5 个；前端 `adminTags.test.ts`、`AdminTagsView.test.ts`，并更新 `PostEditorView.test.ts` 的标签来源 mock 与断言。
+- 验证：`mvn test` 通过，后端共 101 个测试（blog-common 8、blog-service 23、blog-api 70，含 `AdminTagApiTest` 5 个）；`blog-web` 的 `npm run typecheck`、`npm test`（28 个测试文件、154 个测试）和 `npm run build` 均通过；`git diff --check` 无输出。
+- 文档同步更新 `docs/01-design.md`、`docs/02-plan.md`、`docs/03-api.md`。
+
+### 2026-12-14：Markdown 导入弹窗支持拖入 Markdown、单一选择区与浅色遮罩
+
+- `MarkdownImportDialog.vue` 移除原顶部独立按钮行，改为唯一的 `data-import-md-drop` 虚线区域：未选择时显示拖拽提示文案和“选择 Markdown 文件”按钮；已选择时显示文件名和 `data-import-md-clear` “删除”按钮（上传中禁用），点击调用 `clearMarkdown()` 清空文件名、解析结果、图片匹配、上传缓存和错误并恢复初始选择入口；隐藏 input 仍保留。
+- 抽取 `isMarkdownFile` 和 `loadMarkdownFile`（保留 `mdReadGeneration` 过期读取丢弃逻辑），`onMdChange` 复用加载逻辑；`onDialogDrop` 支持把 `.md`/`.markdown` 拖入弹窗/拖拽区解析，同批图片在解析后通过 `applyImageFiles` 匹配新文档的本地图片，纯图片拖入保持原匹配行为，非 Markdown/图片文件忽略，上传中忽略拖拽。
+- `el-dialog` 增加 `modal-class="markdown-import-overlay"`，非 scoped 样式设置 `.markdown-import-overlay.el-overlay` 为 `rgba(255, 255, 255, 0.35)` 背景和 `backdrop-filter: blur(4px)`，保持模态且禁止点击遮罩关闭。
+- 新增测试：未选择时提示与入口、拖入 Markdown 解析与导入、同批 Markdown+图片自动匹配并上传、忽略其他文件、遮罩样式类、删除已选 Markdown 清空状态并需重新匹配；保留原有全部弹窗测试。
+- 验证：`npm test -- src/components/admin/MarkdownImportDialog.test.ts` 通过（16 个测试）；`npm run typecheck`、`npm test`（29 个测试文件、173 个测试）和 `npm run build` 均通过；`git diff --check` 无输出。
+
+### 2026-12-14：编辑器新建文章延迟创建、返回与发布确认
+
+- 后台文章列表点击“新建文章”改为跳转 `/admin/posts/new`（路由名 `admin-post-new`），不再立即创建空文章；编辑器新建模式以空白草稿初始化，不调用创建或读取草稿接口（编辑器挂载时仍会加载标签）。只有首次点击“保存草稿”、返回提示中选择“存草稿”或确认发布时，才先创建文章再保存草稿/发布；首次保存成功后地址替换为 `/admin/posts/{id}/edit`，之后再次保存或发布复用同一文章编号，不重复创建。此行为取代 2026-12-13 记录中“新建文章先创建一个空文章并进入编辑器”的做法。
+- 编辑器“返回列表”改为带处理逻辑的按钮：新建空白文章或已有文章未修改时直接返回文章列表，不保存、不弹提示、不调用创建/保存/删除接口（编辑器挂载时仍会加载标签）；有未保存修改（含新建已写内容或已有文章修改）时弹出 `ElMessageBox.confirm`，消息为“是否存草稿”，按钮为“存草稿”和“不保存”：选“存草稿”保存后返回（保存失败留在编辑器并提示错误），选“不保存”直接返回，关闭弹窗或按 ESC 留在编辑器。浏览器刷新或关闭页面时仍通过 `beforeunload` 提示未保存修改。
+- 点击“发布”先弹出确认框“确定发布这篇文章吗？”（确认按钮“发布”、取消按钮“取消”），取消或关闭不调用保存/发布接口；确认后新建文章先创建文章，再保存草稿并发布，成功后提示“已发布”并返回文章列表，失败则留在编辑器并提示错误。
+- 新增/更新测试：`PostEditorView.test.ts` 覆盖新建空白返回不调用创建/保存/删除接口且无提示、新建已写内容返回的存草稿/不保存/关闭三个分支、已有文章未修改与有修改返回、发布取消与确认（已有文章与新建文章）、保存失败与发布失败、新建保存后不重复创建；新增 `AdminPostsView.test.ts` 验证“新建文章”跳转 `/admin/posts/new` 且不调用创建接口。
+- 验证：根目录 `mvn test` 通过（`BUILD SUCCESS`，后端共 101 个测试：blog-common 8、blog-service 23、blog-api 70）；`blog-web` 的 `npm run typecheck`、`npm test`（29 个测试文件、173 个测试）和 `npm run build`（仅有原有的 chunk 体积提示）均通过；`git diff --check` 无输出。
+- 文档同步更新 `docs/01-design.md`（5.3 新建文章创建时机、7.1 路由表增加 `/admin/posts/new`、新增 7.7 后台编辑器新建/返回/发布确认说明）。
+
+### 2026-12-14：终审修复（新建保存失败回滚、导入异步竞态）
+
+- `PostEditorView.vue`：新建文章首次创建后保存草稿失败时尽力删除刚创建的文章并重置 `currentId`；重试可重新创建并在保存成功后按当前路由同步为编辑页。`publish()` 在保存草稿成功后先更新干净快照再发布，发布失败时保留已保存状态，新建路由下同步到编辑页。
+- `MarkdownImportDialog.vue`：`loadMarkdownFile` 在 `file.text()` 返回后同时校验读取代次与上传状态，上传中丢弃晚到的解析结果；弹窗拖拽在解析完成后再次检查上传状态。
+- 新增测试：`PostEditorView.test.ts` 覆盖新建首次保存失败清理并重试同步地址、发布失败保留保存状态、新建发布失败同步编辑地址；`MarkdownImportDialog.test.ts` 覆盖上传中晚到的 Markdown 结果不覆盖当前文档。
+- 文档同步更新标签草稿同步范围与非法 JSON 错误说明，并补充编辑器挂载仍加载标签的说明。
+- 验证：`mvn test` 通过（后端共 101 个测试）；`blog-web` 的 `npm run typecheck`、`npm test`（29 个测试文件、178 个测试）和 `npm run build` 均通过；`git diff --check` 无输出。
 
 ## 6. 需要你决定的事项
 

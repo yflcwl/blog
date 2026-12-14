@@ -2,7 +2,7 @@
 
 本文用于在不打开页面的情况下验证后端。后端启动方式：在项目根目录执行 `mvn -pl blog-api spring-boot:run`。
 
-后台账号和密码在 `blog-api/src/main/resources/application-dev.yml` 的 `blog.admin` 中，下文用 `你的密码` 表示。
+后台账号是 `user` 表中 `role = 'ADMIN'` 的账号（通过数据库迁移带入或手工插入创建），下文用 `你的密码` 表示。
 
 ## 1. 登录并取得令牌
 
@@ -30,14 +30,14 @@ curl -s -X POST http://localhost:8080/api/admin/posts \
 # 保存工作副本，把 上一步返回的编号 填进地址
 curl -s -X PUT http://localhost:8080/api/admin/posts/上一步返回的编号/draft \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"第一篇","slug":"first-post","excerpt":"摘要","contentMd":"# 标题\n\n正文","tags":"Java, 随笔","featured":false,"categoryId":"分类编号"}'
+  -d '{"title":"第一篇","slug":"first-post","excerpt":"摘要","contentMd":"# 标题\n\n正文","tags":"Java, 随笔","featured":false}'
 
 # 发布
 curl -s -X POST http://localhost:8080/api/admin/posts/上一步返回的编号/publish \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-保存工作副本后、发布之前，读者访问不到这篇文章。`featured` 为 `true` 时发布后置顶，`categoryId` 可以不填。
+保存工作副本后、发布之前，读者访问不到这篇文章。`featured` 为 `true` 时发布后置顶。
 
 ## 3. 查看
 
@@ -50,28 +50,74 @@ curl -s http://localhost:8080/api/admin/posts/文章编号/draft -H "Authorizati
 
 # 以下接口不需要登录
 curl -s http://localhost:8080/api/posts
-curl -s "http://localhost:8080/api/posts?category=java"
 curl -s "http://localhost:8080/api/posts?tag=Java"
 curl -s http://localhost:8080/api/posts/first-post
 curl -s http://localhost:8080/api/archive
-curl -s http://localhost:8080/api/categories
 curl -s http://localhost:8080/api/tags
 curl -s "http://localhost:8080/api/search?q=标题"
 curl -s http://localhost:8080/api/site
-curl -s -X POST http://localhost:8080/api/posts/文章编号/like -H "Content-Type: application/json" -d '{"clientId":"any-id"}'
+curl -s http://localhost:8080/api/posts/文章编号/comments
 ```
 
-## 4. 分类
+点赞和发表评论需要读者登录，请求头带读者令牌：
 
 ```bash
-curl -s -X POST http://localhost:8080/api/admin/categories \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"Java","slug":"java","sort":0}'
-curl -s -X PUT http://localhost:8080/api/admin/categories/分类编号 \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"name":"Java 开发","slug":"java","sort":1}'
-curl -s -X DELETE http://localhost:8080/api/admin/categories/分类编号 -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://localhost:8080/api/posts/文章编号/like -H "Authorization: Bearer $READER_TOKEN"
+curl -s -X POST http://localhost:8080/api/posts/文章编号/comments \
+  -H "Authorization: Bearer $READER_TOKEN" -H "Content-Type: application/json" -d '{"content":"评论内容"}'
 ```
 
-分类的地址名只能使用小写字母、数字和连字符。
+读者登录与注册（验证码通过邮件发送）：
+
+```bash
+curl -s -X POST http://localhost:8080/api/auth/register/send-code -H "Content-Type: application/json" -d '{"email":"you@example.com"}'
+curl -s -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"username":"你的用户名","email":"you@example.com","code":"验证码","password":"密码"}'
+curl -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"account":"用户名或邮箱","password":"密码"}'
+```
+
+## 4. 上传图片到 OSS
+
+上传接口需要后台管理员令牌，请求类型为 `multipart/form-data`，文件字段名为 `file`：
+
+```bash
+curl -s -X POST http://localhost:8172/api/admin/uploads \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@/path/to/photo.png"
+```
+
+成功时返回图片的 OSS 公网地址（`data.url`），正文中直接使用该地址：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "url": "https://example-bucket.oss-cn-hangzhou.aliyuncs.com/blog/2026/12/6f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f.png"
+  }
+}
+```
+
+- 只允许 jpg（jpeg 统一存为 jpg）、png、gif、webp，单张不超过 5 MB，并且会校验文件头是否为对应图片格式。
+- object key 格式为 `<BLOG_OSS_PREFIX>/年/月/<UUID>.<扩展名>`，`BLOG_OSS_PREFIX` 默认为 `blog`。数据库只保存返回的 URL，不保存图片二进制或原文件名。
+- 使用前需要在服务端配置 OSS 环境变量（见 `docs/deploy.md`），Bucket 需允许公开读取。
+
+上传失败时的返回：
+
+| HTTP 状态 | 业务错误码 | 场景与 `message` |
+|---|---|---|
+| 400 | 1000（`PARAM_INVALID`） | 缺少文件或空文件：`请选择图片`；格式不允许：`只支持 jpg、png、gif、webp 格式`；文件内容与格式不符：`图片内容无效`；超过 5 MB（含 multipart 超限）：`图片不能超过 5 MB` |
+| 401 | 2000（`UNAUTHENTICATED`） | 未登录或令牌无效：`未登录` |
+| 403 | 2003（`FORBIDDEN`） | 读者令牌访问后台接口：`没有权限` |
+| 500 | 5000（`INTERNAL_ERROR`） | OSS 未配置或 OSS SDK 调用失败：`服务端错误`，具体原因只写入后端日志，不在响应中返回 |
+
+### 4.1 Markdown 导入流程（前端）
+
+后台文章列表的“导入 Markdown”在浏览器本地完成解析，没有单独的后端导入接口。用户确认导入后依次调用以下现有接口：
+
+1. 对匹配到的本地图片逐张调用 `POST /api/admin/uploads`，用返回的 `data.url` 替换正文中的本地图片引用（同名文件只上传一次）。
+2. 调用 `POST /api/admin/posts`（请求体 `{"title":""}`）创建文章，取得 `data.id`。
+3. 调用 `PUT /api/admin/posts/{id}/draft` 保存草稿：`title` 为解析出的标题，`slug`、`excerpt`、`tags` 为空，`featured` 为 `false`，`contentMd` 为已替换图片地址的正文。
+4. 跳转到 `/admin/posts/{id}/edit` 由用户检查和发布，不自动发布。若保存草稿失败，前端尽力调用 `DELETE /api/admin/posts/{id}` 清理刚创建的空文章。
 
 ## 5. 删除文章与退出
 
@@ -90,7 +136,80 @@ curl -s -X POST http://localhost:8080/api/admin/auth/logout -H "Authorization: B
 |---|---|
 | 400 | 参数不合法 |
 | 401 | 未登录，或用户名、密码错误 |
-| 404 | 文章或分类不存在 |
-| 409 | 冲突，例如分类重名、地址名已被使用 |
+| 403 | 没有权限，例如读者令牌访问后台接口 |
+| 404 | 文章或接口地址不存在 |
+| 405 | 请求方法不支持 |
+| 409 | 冲突，例如用户名、邮箱已存在，或文章地址名已被使用 |
+| 415 | 不支持的请求内容类型 |
 | 429 | 登录失败次数过多 |
 | 500 | 服务端错误，详细信息看后端日志 |
+
+## 7. 后台标签管理
+
+以下接口都需要后台管理员令牌；未登录返回 401（业务错误码 2000），读者令牌返回 403（业务错误码 2003）。
+
+### 7.1 查看全部标签
+
+```bash
+curl -s http://localhost:8080/api/admin/tags -H "Authorization: Bearer $TOKEN"
+```
+
+返回全部标签，包括还没有已发布文章的标签。`count` 只统计已发布且未删除的文章；排序为文章数倒序、名称升序：
+
+```json
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    { "id": "1844674407370955161", "name": "Java", "count": 3 },
+    { "id": "1844674407370955162", "name": "新标签", "count": 0 }
+  ]
+}
+```
+
+公开接口 `GET /api/tags` 行为不变，只返回有已发布文章的标签。后台编辑器的标签选项使用本接口，因此文章数为 0 的标签也能选择。
+
+### 7.2 新建标签
+
+```bash
+curl -s -X POST http://localhost:8080/api/admin/tags \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Java"}'
+```
+
+成功返回新标签的编号（`data.id` 为字符串）：
+
+```json
+{ "code": 0, "message": "ok", "data": { "id": "1844674407370955161" } }
+```
+
+### 7.3 修改标签名称
+
+```bash
+curl -s -X PUT http://localhost:8080/api/admin/tags/标签编号 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Java 开发"}'
+```
+
+成功时 `data` 为 `null`。改名会更新 `tag.name`（`post_tag` 通过标签编号关联，无需改动），并同步包含该标签的草稿的 `post_draft.tags`（不含该标签的草稿不做改动）：按英文/中文逗号解析标签文本、去掉首尾空格、忽略大小写匹配旧名称并替换为新名称、去重后以 `, ` 重新拼接；只更新标签文本有变化的草稿，不改变其他字段。已发布文章通过关联读取新名称。
+
+### 7.4 删除标签
+
+```bash
+curl -s -X DELETE http://localhost:8080/api/admin/tags/标签编号 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+成功时 `data` 为 `null`。删除会移除该标签的 `post_tag` 关联和 `tag` 行，并从包含该标签的草稿的 `post_draft.tags` 中移除该标签名（同样忽略大小写、去重后以 `, ` 拼接；不含该标签的草稿不做改动）；文章本身保留，其他标签不受影响。删除后公开接口和文章详情不再显示该标签。
+
+### 7.5 校验与错误
+
+标签名去掉首尾空格后不能为空且不超过 50 字，新建或改名与现有标签重名（忽略大小写）时拒绝。
+
+| HTTP 状态 | 业务错误码 | 场景与 `message` |
+|---|---|---|
+| 400 | 1000（`PARAM_INVALID`） | 名称为空或全是空白：`请输入标签名称`；超过 50 字：`标签名称不能超过 50 字`；请求体不是合法 JSON：通用参数错误（`参数不合法`） |
+| 401 | 2000（`UNAUTHENTICATED`） | 未登录或令牌无效：`未登录` |
+| 403 | 2003（`FORBIDDEN`） | 读者令牌访问后台接口：`没有权限` |
+| 404 | 3000（`NOT_FOUND`） | 标签不存在或编号格式非法：`标签不存在` |
+| 409 | 4000（`CONFLICT`） | 新建或改名重名：`标签已存在` |
