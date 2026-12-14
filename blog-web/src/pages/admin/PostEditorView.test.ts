@@ -1,0 +1,726 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import PostEditorView from './PostEditorView.vue'
+import { createPost, deletePost, getDraft, publishPost, saveDraft } from '../../api/admin'
+import { listAdminTags } from '../../api/adminTags'
+import { uploadImage } from '../../api/upload'
+
+vi.mock('../../api/admin', () => ({
+  getDraft: vi.fn(),
+  saveDraft: vi.fn(),
+  publishPost: vi.fn(),
+  createPost: vi.fn(),
+  deletePost: vi.fn(),
+}))
+vi.mock('../../api/adminTags', () => ({ listAdminTags: vi.fn() }))
+vi.mock('../../api/upload', () => ({ uploadImage: vi.fn() }))
+
+const getDraftMock = vi.mocked(getDraft)
+const saveDraftMock = vi.mocked(saveDraft)
+const publishPostMock = vi.mocked(publishPost)
+const createPostMock = vi.mocked(createPost)
+const deletePostMock = vi.mocked(deletePost)
+const listAdminTagsMock = vi.mocked(listAdminTags)
+const uploadImageMock = vi.mocked(uploadImage)
+
+let wrapper: VueWrapper | null = null
+let activeRouter: ReturnType<typeof createRouter> | null = null
+
+const Stub = { render: () => null }
+
+function createTestRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/admin/posts', name: 'admin-posts', component: Stub },
+      { path: '/admin/posts/new', name: 'admin-post-new', component: Stub },
+      { path: '/admin/posts/:id/edit', name: 'admin-post-edit', component: Stub },
+    ],
+  })
+}
+
+async function mountAt(path: string) {
+  const router = createTestRouter()
+  activeRouter = router
+  await router.push(path)
+  await router.isReady()
+
+  const mounted = mount(PostEditorView, {
+    attachTo: document.body,
+    global: { plugins: [ElementPlus, router] },
+  })
+  wrapper = mounted
+  await flushPromises()
+  return mounted
+}
+
+async function mountEditor(contentMd = '前文后文') {
+  getDraftMock.mockResolvedValue({
+    postId: 'post-1',
+    title: '测试标题',
+    slug: 'post-1',
+    excerpt: '',
+    contentMd,
+    tags: '',
+    featured: false,
+    updatedAt: null,
+  })
+  return mountAt('/admin/posts/post-1/edit')
+}
+
+async function mountNewEditor() {
+  return mountAt('/admin/posts/new')
+}
+
+function contentTextarea(w: VueWrapper) {
+  return w.find('.editor-textarea textarea')
+}
+
+function contentValue(w: VueWrapper) {
+  return (contentTextarea(w).element as HTMLTextAreaElement).value
+}
+
+function focusAt(w: VueWrapper, start: number, end = start) {
+  const textarea = contentTextarea(w).element as HTMLTextAreaElement
+  textarea.focus()
+  textarea.setSelectionRange(start, end)
+}
+
+function fireFileEvent(target: Element, type: 'paste' | 'drop', files: File[]) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, type === 'paste' ? 'clipboardData' : 'dataTransfer', {
+    value: type === 'paste' ? { files } : { files, types: ['Files'] },
+    configurable: true,
+  })
+  target.dispatchEvent(event)
+  return event
+}
+
+function fireDragEvent(target: Element, type: 'dragover' | 'drop', files: File[], types: string[]) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: { files, types },
+    configurable: true,
+  })
+  target.dispatchEvent(event)
+  return event
+}
+
+function actionButton(w: VueWrapper, text: string) {
+  const button = w.findAll('button').find((item) => item.text() === text)
+  expect(button, `找不到按钮：${text}`).toBeTruthy()
+  return button!
+}
+
+function imageFile(name: string, type = 'image/png') {
+  return new File(['image-bytes'], name, { type })
+}
+
+describe('文章编辑器图片上传', () => {
+  beforeEach(() => {
+    getDraftMock.mockReset()
+    saveDraftMock.mockReset()
+    publishPostMock.mockReset()
+    createPostMock.mockReset()
+    deletePostMock.mockReset()
+    listAdminTagsMock.mockReset()
+    uploadImageMock.mockReset()
+    listAdminTagsMock.mockResolvedValue([])
+    saveDraftMock.mockResolvedValue({} as never)
+    publishPostMock.mockResolvedValue(undefined)
+    createPostMock.mockResolvedValue({ id: 'new-1' })
+    deletePostMock.mockResolvedValue(undefined)
+    wrapper?.unmount()
+    wrapper = null
+    activeRouter = null
+    document.body.innerHTML = ''
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    wrapper?.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+  })
+
+  it('粘贴图片时上传并在光标位置插入 Markdown', async () => {
+    const url = 'https://example.com/pic.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('前文后文')
+    const textarea = contentTextarea(w)
+    expect(textarea.exists()).toBe(true)
+    focusAt(w, 2)
+    const file = imageFile('pic.png')
+
+    const event = fireFileEvent(textarea.element, 'paste', [file])
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(uploadImageMock).toHaveBeenCalledWith(file)
+    const snippet = `![pic.png](${url})`
+    expect(contentValue(w)).toBe(`前文${snippet}后文`)
+    const el = contentTextarea(w).element as HTMLTextAreaElement
+    expect(el.selectionStart).toBe(2 + snippet.length)
+    expect(document.activeElement).toBe(el)
+  })
+
+  it('粘贴非图片文件时不上传也不修改正文', async () => {
+    const w = await mountEditor('前文后文')
+    focusAt(w, 2)
+    const file = new File(['hello'], 'note.txt', { type: 'text/plain' })
+
+    const event = fireFileEvent(contentTextarea(w).element, 'paste', [file])
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(uploadImageMock).not.toHaveBeenCalled()
+    expect(contentValue(w)).toBe('前文后文')
+  })
+
+  it('上传失败时提示错误且正文保持不变', async () => {
+    uploadImageMock.mockRejectedValue(new Error('上传失败'))
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const w = await mountEditor('正文')
+    focusAt(w, 2)
+
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('fail.png')])
+    await flushPromises()
+
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(contentValue(w)).toBe('正文')
+    expect(errorSpy).toHaveBeenCalledWith('上传失败')
+  })
+
+  it('拖拽图片到编辑区时上传并插入 Markdown', async () => {
+    const url = 'https://example.com/drop.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('已有正文')
+    focusAt(w, 4)
+    const file = imageFile('drop.png')
+
+    const event = fireFileEvent(contentTextarea(w).element, 'drop', [file])
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(uploadImageMock).toHaveBeenCalledWith(file)
+    expect(contentValue(w)).toBe(`已有正文![drop.png](${url})`)
+  })
+
+  it('点击上传图片按钮触发隐藏文件选择，选择图片后上传并插入', async () => {
+    const url = 'https://example.com/button.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('正文')
+    const input = w.find('[data-upload-image-input]')
+    expect(input.exists()).toBe(true)
+    expect(input.attributes('accept')).toBe('image/*')
+    expect(input.attributes('multiple')).toBeDefined()
+
+    const clickSpy = vi.spyOn(input.element as HTMLInputElement, 'click').mockImplementation(() => {})
+    await w.find('[data-upload-image-button]').trigger('click')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+
+    const file = imageFile('button.png')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(uploadImageMock).toHaveBeenCalledWith(file)
+    expect(contentValue(w)).toBe(`正文![button.png](${url})`)
+  })
+
+  it('点击上传图片按钮时即使失焦也插入到最近一次光标位置', async () => {
+    const url = 'https://example.com/cursor.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('前文后文')
+    const textarea = contentTextarea(w).element as HTMLTextAreaElement
+    focusAt(w, 2)
+    textarea.blur()
+    expect(document.activeElement).not.toBe(textarea)
+
+    const input = w.find('[data-upload-image-input]')
+    const clickSpy = vi.spyOn(input.element as HTMLInputElement, 'click').mockImplementation(() => {})
+    await w.find('[data-upload-image-button]').trigger('click')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+
+    const file = imageFile('cursor.png')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+
+    const snippet = `![cursor.png](${url})`
+    expect(contentValue(w)).toBe(`前文${snippet}后文`)
+    expect((contentTextarea(w).element as HTMLTextAreaElement).selectionStart).toBe(2 + snippet.length)
+  })
+
+  it('图片上传进行中时禁用保存和发布，完成后恢复', async () => {
+    const url = 'https://example.com/pending.png'
+    let resolveUpload: (value: { url: string }) => void = () => {}
+    uploadImageMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpload = resolve
+      }),
+    )
+    const w = await mountEditor('正文')
+    focusAt(w, 2)
+
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('pending.png')])
+    await w.vm.$nextTick()
+
+    const saveButton = actionButton(w, '保存草稿')
+    const publishButton = actionButton(w, '发布')
+    expect((saveButton.element as HTMLButtonElement).disabled).toBe(true)
+    expect((publishButton.element as HTMLButtonElement).disabled).toBe(true)
+    await saveButton.trigger('click')
+    await publishButton.trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+    expect(publishPostMock).not.toHaveBeenCalled()
+
+    resolveUpload({ url })
+    await flushPromises()
+
+    expect((actionButton(w, '保存草稿').element as HTMLButtonElement).disabled).toBe(false)
+    expect((actionButton(w, '发布').element as HTMLButtonElement).disabled).toBe(false)
+    expect(contentValue(w)).toBe(`正文![pending.png](${url})`)
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('图片上传进行中时粘贴/拖入图片提示稍候且不重复上传', async () => {
+    const url = 'https://example.com/pending2.png'
+    let resolveUpload: (value: { url: string }) => void = () => {}
+    uploadImageMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpload = resolve
+      }),
+    )
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('正文')
+    focusAt(w, 2)
+
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('first.png')])
+    await w.vm.$nextTick()
+    const secondPaste = fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('second.png')])
+    const secondDrop = fireFileEvent(contentTextarea(w).element, 'drop', [imageFile('third.png')])
+    await flushPromises()
+
+    expect(secondPaste.defaultPrevented).toBe(true)
+    expect(secondDrop.defaultPrevented).toBe(true)
+    expect(warningSpy).toHaveBeenCalledWith('图片正在上传，请稍候')
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+
+    resolveUpload({ url })
+    await flushPromises()
+    expect(contentValue(w)).toBe(`正文![first.png](${url})`)
+  })
+
+  it('非文件拖拽不阻止默认行为也不触发上传', async () => {
+    const w = await mountEditor('正文')
+    const target = contentTextarea(w).element
+
+    const over = fireDragEvent(target, 'dragover', [], ['text/plain'])
+    const drop = fireDragEvent(target, 'drop', [], ['text/plain'])
+    await flushPromises()
+
+    expect(over.defaultPrevented).toBe(false)
+    expect(drop.defaultPrevented).toBe(false)
+    expect(uploadImageMock).not.toHaveBeenCalled()
+    expect(contentValue(w)).toBe('正文')
+  })
+
+  it('拖入非图片文件时不触发上传', async () => {
+    const w = await mountEditor('正文')
+    const target = contentTextarea(w).element
+    const textFile = new File(['hello'], 'note.txt', { type: 'text/plain' })
+
+    const over = fireDragEvent(target, 'dragover', [textFile], ['Files'])
+    const drop = fireDragEvent(target, 'drop', [textFile], ['Files'])
+    await flushPromises()
+
+    expect(over.defaultPrevented).toBe(true)
+    expect(drop.defaultPrevented).toBe(true)
+    expect(uploadImageMock).not.toHaveBeenCalled()
+    expect(contentValue(w)).toBe('正文')
+  })
+
+  it('预览模式下禁用上传图片按钮', async () => {
+    const w = await mountEditor('正文')
+    const button = w.find('[data-upload-image-button]')
+    expect(button.exists()).toBe(true)
+    expect((button.element as HTMLButtonElement).disabled).toBe(false)
+
+    const radios = w.findAll('input[type="radio"]')
+    expect(radios.length).toBeGreaterThanOrEqual(2)
+    await radios[1]!.setValue(true)
+    await flushPromises()
+
+    const previewButton = w.find('[data-upload-image-button]')
+    expect((previewButton.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('没有当前 textarea 选区时追加到正文末尾', async () => {
+    const url = 'https://example.com/end.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('已有正文')
+    expect(document.activeElement).not.toBe(contentTextarea(w).element)
+
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('end.png')])
+    await flushPromises()
+
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(contentValue(w)).toBe(`已有正文![end.png](${url})`)
+  })
+
+  it('选区越界时追加到正文末尾', async () => {
+    const url = 'https://example.com/out.png'
+    uploadImageMock.mockResolvedValue({ url })
+    const w = await mountEditor('正文')
+    const el = contentTextarea(w).element as HTMLTextAreaElement
+    el.focus()
+    Object.defineProperty(el, 'selectionStart', { value: 99, configurable: true })
+    Object.defineProperty(el, 'selectionEnd', { value: 100, configurable: true })
+
+    fireFileEvent(el, 'paste', [imageFile('out.png')])
+    await flushPromises()
+
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+    expect(contentValue(w)).toBe(`正文![out.png](${url})`)
+  })
+
+  it('标签下拉包含计数为 0 的新标签，选择后保存提交该标签名', async () => {
+    listAdminTagsMock.mockResolvedValue([
+      { id: 't1', name: '已有标签', count: 2 },
+      { id: 't9', name: '新标签', count: 0 },
+    ])
+    const w = await mountEditor()
+    expect(listAdminTagsMock).toHaveBeenCalledTimes(1)
+
+    const selectTrigger = w.find('.el-select__wrapper')
+    expect(selectTrigger.exists()).toBe(true)
+    await selectTrigger.trigger('click')
+    await flushPromises()
+
+    const options = Array.from(document.body.querySelectorAll('.el-select-dropdown__item'))
+    const optionTexts = options.map((item) => item.textContent?.trim())
+    expect(optionTexts).toContain('已有标签')
+    expect(optionTexts).toContain('新标签')
+
+    const newTagOption = options.find((item) => item.textContent?.trim() === '新标签') as HTMLElement | undefined
+    expect(newTagOption).toBeTruthy()
+    newTagOption!.click()
+    await flushPromises()
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock.mock.calls[0]![1]).toMatchObject({ tags: '新标签' })
+  })
+
+  it('新建空白文章直接返回不保存不创建也不弹确认', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const w = await mountNewEditor()
+    expect(contentTextarea(w).exists()).toBe(true)
+    expect(getDraftMock).not.toHaveBeenCalled()
+    expect(createPostMock).not.toHaveBeenCalled()
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(confirmSpy).not.toHaveBeenCalled()
+  })
+
+  it('新建已写内容返回选择存草稿时创建文章并保存后返回', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('写了内容')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith('是否存草稿', '提示', {
+      confirmButtonText: '存草稿',
+      cancelButtonText: '不保存',
+      distinguishCancelAndClose: true,
+      type: 'warning',
+    })
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(createPostMock).toHaveBeenCalledWith('')
+    expect(saveDraftMock).toHaveBeenCalledWith('new-1', expect.objectContaining({ contentMd: '写了内容' }))
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('新建已写内容返回选择不保存时直接返回', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('写了内容')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('返回确认关闭弹窗时留在编辑器', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('写了内容')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new')
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('已有文章未修改返回不弹确认直接返回', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const w = await mountEditor('前文后文')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('已有文章有修改返回确认后存草稿', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountEditor('前文后文')
+    await contentTextarea(w).setValue('修改后的正文')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith('是否存草稿', '提示', {
+      confirmButtonText: '存草稿',
+      cancelButtonText: '不保存',
+      distinguishCancelAndClose: true,
+      type: 'warning',
+    })
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'post-1',
+      expect.objectContaining({ contentMd: '修改后的正文' }),
+    )
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('点击发布取消时不保存不发布', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const w = await mountEditor('前文后文')
+    await contentTextarea(w).setValue('修改后的正文')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith('确定发布这篇文章吗？', '发布确认', {
+      confirmButtonText: '发布',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+    expect(saveDraftMock).not.toHaveBeenCalled()
+    expect(publishPostMock).not.toHaveBeenCalled()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+  })
+
+  it('确认发布已有文章保存并发布后返回列表', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('前文后文')
+    await contentTextarea(w).setValue('准备发布')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '准备发布' }))
+    expect(publishPostMock).toHaveBeenCalledWith('post-1')
+    expect(saveDraftMock.mock.invocationCallOrder[0]!).toBeLessThan(
+      publishPostMock.mock.invocationCallOrder[0]!,
+    )
+    expect(successSpy).toHaveBeenCalledWith('已发布')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('确认发布新建文章先创建文章再保存发布', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('新文章内容')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledWith('')
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '新文章内容' }),
+    )
+    expect(publishPostMock).toHaveBeenCalledWith('new-1')
+    expect(createPostMock.mock.invocationCallOrder[0]!).toBeLessThan(
+      saveDraftMock.mock.invocationCallOrder[0]!,
+    )
+    expect(saveDraftMock.mock.invocationCallOrder[0]!).toBeLessThan(
+      publishPostMock.mock.invocationCallOrder[0]!,
+    )
+    expect(successSpy).toHaveBeenCalledWith('已发布')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('新建文章保存草稿后再次保存不会重复创建文章', async () => {
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('第一次保存')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '第一次保存' }),
+    )
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+
+    await contentTextarea(w).setValue('第二次保存')
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock.mock.calls[1]).toEqual([
+      'new-1',
+      expect.objectContaining({ contentMd: '第二次保存' }),
+    ])
+  })
+
+  it('新建文章首次保存失败时删除刚创建的文章，重试成功后再同步地址', async () => {
+    createPostMock
+      .mockResolvedValueOnce({ id: 'new-1' })
+      .mockResolvedValueOnce({ id: 'new-2' })
+    saveDraftMock
+      .mockRejectedValueOnce(new Error('保存失败'))
+      .mockResolvedValueOnce({} as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('第一次保存')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '第一次保存' }),
+    )
+    expect(deletePostMock).toHaveBeenCalledWith('new-1')
+    expect(errorSpy).toHaveBeenCalledWith('保存失败')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(2)
+    expect(createPostMock).toHaveBeenLastCalledWith('')
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock.mock.calls[1]).toEqual([
+      'new-2',
+      expect.objectContaining({ contentMd: '第一次保存' }),
+    ])
+    expect(deletePostMock).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-2/edit')
+  })
+
+  it('返回确认存草稿失败时提示错误并留在编辑器', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    saveDraftMock.mockRejectedValue(new Error('保存失败'))
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('写了内容')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(errorSpy).toHaveBeenCalledWith('保存失败')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new')
+  })
+
+  it('确认发布失败时提示错误并留在编辑器', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    publishPostMock.mockRejectedValue(new Error('发布失败'))
+    const w = await mountEditor('前文后文')
+    await contentTextarea(w).setValue('准备发布')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '准备发布' }))
+    expect(publishPostMock).toHaveBeenCalledWith('post-1')
+    expect(errorSpy).toHaveBeenCalledWith('发布失败')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+  })
+
+  it('发布失败时保留已保存的草稿状态，返回不再提示存草稿', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    publishPostMock.mockRejectedValue(new Error('发布失败'))
+    const w = await mountEditor('前文后文')
+    await contentTextarea(w).setValue('保存后发布失败')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('新建文章发布失败后地址同步为编辑页并保留已保存状态', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    publishPostMock.mockRejectedValue(new Error('发布失败'))
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('新建后发布失败')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '新建后发布失败' }),
+    )
+    expect(publishPostMock).toHaveBeenCalledWith('new-1')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+})

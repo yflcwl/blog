@@ -35,7 +35,7 @@ describe('后台文章接口', () => {
   })
 
   it('读取工作副本使用 GET', async () => {
-    const draft = { postId: '1', title: '', slug: '', excerpt: '', contentMd: '', categoryId: '', tags: '', featured: false, updatedAt: null }
+    const draft = { postId: '1', title: '', slug: '', excerpt: '', contentMd: '', tags: '', featured: false, updatedAt: null }
     const fetchMock = vi.fn().mockResolvedValue(respondWith(draft))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -46,11 +46,11 @@ describe('后台文章接口', () => {
   })
 
   it('保存工作副本使用 PUT', async () => {
-    const draft = { postId: '1', title: '标题', slug: '', excerpt: '', contentMd: '', categoryId: '', tags: '', featured: false, updatedAt: null }
+    const draft = { postId: '1', title: '标题', slug: '', excerpt: '', contentMd: '', tags: '', featured: false, updatedAt: null }
     const fetchMock = vi.fn().mockResolvedValue(respondWith(draft))
     vi.stubGlobal('fetch', fetchMock)
 
-    await saveDraft('1', { title: '标题', slug: '', excerpt: '', contentMd: '', categoryId: '', tags: '', featured: false })
+    await saveDraft('1', { title: '标题', slug: '', excerpt: '', contentMd: '', tags: '', featured: false })
     const { path, init } = requested(fetchMock)
     expect(path).toBe('/api/admin/posts/1/draft')
     expect(init.method).toBe('PUT')

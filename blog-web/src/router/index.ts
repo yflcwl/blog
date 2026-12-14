@@ -4,24 +4,15 @@ import ArchiveView from '../pages/ArchiveView.vue'
 import HomeView from '../pages/HomeView.vue'
 import PostView from '../pages/PostView.vue'
 import TagsView from '../pages/TagsView.vue'
+import AuthView from '../pages/AuthView.vue'
 import LoginView from '../pages/admin/LoginView.vue'
-import AdminCategoriesView from '../pages/admin/AdminCategoriesView.vue'
 import AdminPostEditorView from '../pages/admin/PostEditorView.vue'
 import AdminPostsView from '../pages/admin/AdminPostsView.vue'
+import AdminTagsView from '../pages/admin/AdminTagsView.vue'
+import NotFoundView from '../pages/NotFoundView.vue'
 import { isNavName } from './navState'
 import { lastListRoute } from '../stores/navigation'
 import { useAuthStore } from '../stores/auth'
-
-export type RouteName =
-  | 'home'
-  | 'archive'
-  | 'tags'
-  | 'about'
-  | 'post'
-  | 'admin-login'
-  | 'admin-posts'
-  | 'admin-post-edit'
-  | 'admin-categories'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -38,20 +29,27 @@ const routes = [
   { path: '/tags', name: 'tags', component: TagsView, meta: { title: '标签', admin: false } },
   { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', admin: false } },
   { path: '/posts/:slug', name: 'post', component: PostView, meta: { title: '', admin: false } },
+  { path: '/login', name: 'login', component: AuthView, meta: { title: '登录', admin: false } },
+  { path: '/register', name: 'register', component: AuthView, meta: { title: '注册', admin: false } },
   { path: '/admin/login', name: 'admin-login', component: LoginView, meta: { title: '登录', admin: true } },
+  // /admin 重定向到文章列表，未登录时会被下方的守卫拦到 /admin/login
+  { path: '/admin', redirect: '/admin/posts' },
   { path: '/admin/posts', name: 'admin-posts', component: AdminPostsView, meta: { title: '文章', admin: true } },
+  {
+    path: '/admin/posts/new',
+    name: 'admin-post-new',
+    component: AdminPostEditorView,
+    meta: { title: '新建文章', admin: true },
+  },
+  { path: '/admin/tags', name: 'admin-tags', component: AdminTagsView, meta: { title: '标签', admin: true } },
   {
     path: '/admin/posts/:id/edit',
     name: 'admin-post-edit',
     component: AdminPostEditorView,
     meta: { title: '编辑文章', admin: true },
   },
-  {
-    path: '/admin/categories',
-    name: 'admin-categories',
-    component: AdminCategoriesView,
-    meta: { title: '分类', admin: true },
-  },
+  // 未匹配的路径统一落到 404 页
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { title: '页面不存在', admin: false } },
 ]
 
 export const router = createRouter({

@@ -2,26 +2,38 @@
   <div class="view-enter">
     <div class="flex items-center justify-between mb-6">
       <h1 class="font-serif text-2xl font-semibold text-inkHeading">文章</h1>
-      <button
-        type="button"
-        class="rounded-xl brand-gradient text-white text-sm font-medium px-5 py-2 shadow-sm transition hover:opacity-95 cursor-pointer"
-        @click="create"
-      >
-        新建文章
-      </button>
+      <div class="flex items-center gap-2">
+        <el-button @click="importOpen = true">
+          <el-icon class="mr-1"><Upload /></el-icon>导入 Markdown
+        </el-button>
+        <el-button type="primary" @click="create">
+          <el-icon class="mr-1"><Plus /></el-icon>新建文章
+        </el-button>
+      </div>
     </div>
 
-    <div class="flex items-center gap-2 mb-6" aria-label="按状态筛选">
-      <PillButton :active="filter === null" @click="filter = null">全部</PillButton>
-      <PillButton :active="filter === 'UNPUBLISHED'" @click="filter = 'UNPUBLISHED'">未发布</PillButton>
-      <PillButton :active="filter === 'PUBLISHED'" @click="filter = 'PUBLISHED'">已发布</PillButton>
-      <PillButton :active="filter === 'PUBLISHED_WITH_CHANGES'" @click="filter = 'PUBLISHED_WITH_CHANGES'">
-        有未发布的修改
-      </PillButton>
-    </div>
+    <el-radio-group v-model="filter" class="mb-6" size="default">
+      <el-radio-button :value="null">全部</el-radio-button>
+      <el-radio-button value="UNPUBLISHED">未发布</el-radio-button>
+      <el-radio-button value="PUBLISHED">已发布</el-radio-button>
+      <el-radio-button value="PUBLISHED_WITH_CHANGES">有未发布的修改</el-radio-button>
+    </el-radio-group>
 
-    <LoadState v-if="!posts.data.value && posts.error.value" state="failed" @retry="posts.reload()" />
-    <LoadState v-else-if="posts.data.value && filtered.length === 0" state="empty" empty-text="还没有文章" />
+    <el-result
+      v-if="!posts.data.value && posts.error.value"
+      icon="error"
+      title="内容加载失败"
+      sub-title="请稍后重试"
+    >
+      <template #extra>
+        <el-button type="primary" @click="posts.reload()">重试</el-button>
+      </template>
+    </el-result>
+
+    <el-empty
+      v-else-if="posts.data.value && filtered.length === 0"
+      description="还没有文章"
+    />
 
     <ul v-else-if="posts.data.value" class="space-y-3">
       <li
@@ -31,7 +43,7 @@
       >
         <RouterLink :to="{ name: 'admin-post-edit', params: { id: item.id } }" class="min-w-0 flex-1 group">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span v-if="item.featured" class="shrink-0 text-xs px-2 py-0.5 rounded-full brand-gradient text-white">置顶</span>
+            <el-tag v-if="item.featured" type="primary" effect="dark" size="small" class="shrink-0">置顶</el-tag>
             <span class="font-serif text-base font-medium text-inkHeading truncate group-hover:text-glacierPrimary transition">
               {{ item.title || '未命名文章' }}
             </span>
@@ -41,42 +53,44 @@
             <span v-if="item.updatedAt">更新于 {{ formatDateTime(item.updatedAt) }}</span>
           </div>
         </RouterLink>
-        <button
-          type="button"
-          class="shrink-0 text-sm text-inkMuted hover:text-red-500 transition cursor-pointer"
-          @click="confirmDelete(item)"
-        >
-          删除
-        </button>
+        <el-button type="danger" text @click="confirmDelete(item)">删除</el-button>
       </li>
     </ul>
 
-    <div v-if="posts.data.value && posts.data.value.total > 0" class="mt-8">
-      <Pagination :page="page" :total="posts.data.value.total" :size="size" />
+    <div v-if="posts.data.value && posts.data.value.total > 0" class="mt-8 flex justify-center">
+      <el-pagination
+        :current-page="page"
+        :page-size="size"
+        :total="posts.data.value.total"
+        layout="prev, pager, next"
+        background
+        @current-change="onPageChange"
+      />
     </div>
+
+    <MarkdownImportDialog v-model="importOpen" @imported="onImported" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { createPost, deletePost, listPosts, type AdminPostItem, type PostState } from '../../api/admin'
-import PillButton from '../../components/PillButton.vue'
-import LoadState from '../../components/LoadState.vue'
-import Pagination from '../../components/Pagination.vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Upload } from '@element-plus/icons-vue'
+import { deletePost, listPosts, type AdminPostItem, type PostState } from '../../api/admin'
+import MarkdownImportDialog from '../../components/admin/MarkdownImportDialog.vue'
 import { useFetch } from '../../composables/useFetch'
-import { showToast } from '../../composables/useToast'
+import { pageNumber } from '../../router/query'
+import { formatDateTime } from '../../utils/formatDate'
 
 const size = 10
 const route = useRoute()
 const router = useRouter()
 
-const page = computed(() => {
-  const raw = Number(route.query.page)
-  return Number.isInteger(raw) && raw >= 1 ? raw : 1
-})
+const page = computed(() => pageNumber(route.query.page))
 
 const filter = ref<PostState | null>(null)
+const importOpen = ref(false)
 
 const posts = useFetch(page, () => listPosts(page.value, size))
 
@@ -93,27 +107,34 @@ function stateLabel(state: PostState): string {
   return '有未发布的修改'
 }
 
+function onPageChange(next: number) {
+  void router.push({ query: { ...route.query, page: next > 1 ? String(next) : undefined } })
+}
+
 async function create() {
-  try {
-    const { id } = await createPost('')
-    await router.push({ name: 'admin-post-edit', params: { id } })
-  } catch {
-    showToast('新建失败')
-  }
+  await router.push({ name: 'admin-post-new' })
+}
+
+function onImported(id: string) {
+  void router.push({ name: 'admin-post-edit', params: { id } })
 }
 
 async function confirmDelete(item: AdminPostItem) {
-  if (!window.confirm(`确定删除「${item.title || '未命名文章'}」吗？此操作不可恢复。`)) return
+  try {
+    await ElMessageBox.confirm(
+      `确定删除「${item.title || '未命名文章'}」吗？此操作不可恢复。`,
+      '删除确认',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
   try {
     await deletePost(item.id)
-    showToast('已删除')
+    ElMessage.success('已删除')
     await posts.reload()
   } catch {
-    showToast('删除失败')
+    ElMessage.error('删除失败')
   }
-}
-
-function formatDateTime(value: string) {
-  return value.replace('T', ' ').slice(0, 16)
 }
 </script>

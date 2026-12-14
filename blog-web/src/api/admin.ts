@@ -1,4 +1,5 @@
 import { http } from './http'
+import type { PageResult } from './types'
 
 /** 文章在后台列表中的状态。 */
 export type PostState = 'UNPUBLISHED' | 'PUBLISHED' | 'PUBLISHED_WITH_CHANGES'
@@ -21,7 +22,6 @@ export interface DraftResponse {
   slug: string
   excerpt: string
   contentMd: string
-  categoryId: string
   tags: string
   featured: boolean
   updatedAt: string | null
@@ -33,17 +33,8 @@ export interface DraftRequest {
   slug: string
   excerpt: string
   contentMd: string
-  categoryId: string
   tags: string
   featured: boolean
-}
-
-/** 分页结果。 */
-export interface PageResult<T> {
-  list: T[]
-  page: number
-  size: number
-  total: number
 }
 
 /** 新建资源后返回的编号。 */
@@ -73,35 +64,4 @@ export function publishPost(postId: string) {
 
 export function deletePost(postId: string) {
   return http.delete<void>(`/api/admin/posts/${postId}`)
-}
-
-/** 分类。 */
-export interface AdminCategoryItem {
-  id: string
-  name: string
-  slug: string
-  sort: number
-}
-
-/** 新建或修改分类时的请求内容。 */
-export interface CategoryRequest {
-  name: string
-  slug: string
-  sort: number
-}
-
-export function listCategories() {
-  return http.get<AdminCategoryItem[]>('/api/admin/categories')
-}
-
-export function createCategory(request: CategoryRequest) {
-  return http.post<IdResponse>('/api/admin/categories', request)
-}
-
-export function updateCategory(id: string, request: CategoryRequest) {
-  return http.put<void>(`/api/admin/categories/${id}`, request)
-}
-
-export function deleteCategory(id: string) {
-  return http.delete<void>(`/api/admin/categories/${id}`)
 }
