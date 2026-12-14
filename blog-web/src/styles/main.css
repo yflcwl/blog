@@ -143,6 +143,9 @@ body {
   line-height: 1.8;
   color: #475569;
 }
+.prose-glacier > :first-child {
+  margin-top: 0;
+}
 .prose-glacier p {
   margin-bottom: 1.35rem;
 }

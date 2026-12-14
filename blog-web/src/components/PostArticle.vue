@@ -13,7 +13,7 @@
         ref="articleElement"
         class="w-full glass-reading-paper rounded-3xl px-6 sm:px-11 py-8 sm:py-12"
       >
-        <header class="space-y-4 pb-8 border-b border-slate-200/70">
+        <header class="space-y-4 pb-4 border-b border-slate-200/70">
           <div class="flex flex-wrap items-center gap-2.5 text-xs">
             <span class="font-mono text-inkMuted">{{ formatDate(post.publishedAt) }}</span>
             <span class="text-slate-300">·</span>
@@ -34,7 +34,7 @@
           </div>
         </header>
 
-        <div class="prose-glacier pt-8" v-html="post.contentHtml"></div>
+        <div class="prose-glacier pt-4" v-html="post.contentHtml"></div>
 
         <div class="mt-12 pt-8 border-t border-slate-200/70 flex flex-col items-center gap-2.5">
           <el-button
