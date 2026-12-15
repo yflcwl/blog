@@ -42,7 +42,7 @@
       <div
         v-for="comment in comments"
         :key="comment.id"
-        class="flex items-start gap-2.5 p-3 rounded-xl bg-white/60 border border-white/80"
+        class="flex items-start gap-3 p-4 rounded-2xl bg-white/55 hover:bg-white/85 border border-white/85 hover:border-slate-200/80 transition-colors"
       >
         <el-avatar :size="30" class="shrink-0 brand-gradient">
           {{ comment.username.slice(0, 1) }}

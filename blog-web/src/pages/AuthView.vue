@@ -3,12 +3,15 @@
     <div class="glass-panel rounded-3xl w-full max-w-sm p-8 sm:p-10 view-enter">
       <button
         type="button"
-        class="inline-flex items-center gap-1 text-sm text-inkMuted hover:text-glacierPrimary transition-colors mb-4 cursor-pointer"
+        class="group inline-flex items-center gap-1 text-sm text-inkMuted hover:text-glacierPrimary transition-colors mb-5 cursor-pointer"
         @click="goBack"
       >
-        <el-icon class="w-4 h-4"><ArrowLeft /></el-icon>
+        <el-icon class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>
         返回
       </button>
+      <div class="flex justify-center mb-3">
+        <span class="w-3 h-3 rounded-full brand-dot"></span>
+      </div>
       <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">欢迎回来</h1>
       <p class="text-sm text-inkMuted text-center mb-6">登录或注册后参与互动</p>
 

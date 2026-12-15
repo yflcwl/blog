@@ -10,18 +10,18 @@ export interface CategoryBadgeStyle {
 const TONE_STYLES: Record<CategoryTone, { pillClass: string; dotClass: string }> = {
   // 冰川蓝（技术）
   glacier: {
-    pillClass: 'bg-[#05A5FA]/12 text-[#0284C7] border border-[#05A5FA]/25',
+    pillClass: 'bg-[#05A5FA]/10 text-[#0284C7] border border-[#05A5FA]/22',
     dotClass: 'bg-[#05A5FA]',
   },
-  // 海盐薄荷绿（设计）
+  // 薄荷绿（设计）
   mint: {
-    pillClass: 'bg-[#10B981]/12 text-[#047857] border border-[#34D399]/35',
+    pillClass: 'bg-[#10B981]/10 text-[#047857] border border-[#34D399]/28',
     dotClass: 'bg-[#10B981]',
   },
   // 蒂芙尼青（随笔）
   tiffany: {
-    pillClass: 'bg-[#66D4C8]/20 text-[#0F766E] border border-[#66D4C8]/45',
-    dotClass: 'bg-[#14B8A6]',
+    pillClass: 'bg-[#66D4C8]/16 text-[#0F766E] border border-[#66D4C8]/38',
+    dotClass: 'bg-[#66D4C8]',
   },
 }
 

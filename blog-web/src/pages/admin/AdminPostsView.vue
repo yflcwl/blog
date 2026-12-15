@@ -1,12 +1,12 @@
 <template>
   <div class="view-enter">
     <div class="flex items-center justify-between mb-6">
-      <h1 class="font-serif text-2xl font-semibold text-inkHeading">文章</h1>
-      <div class="flex items-center gap-2">
-        <el-button @click="importOpen = true">
+      <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">文章</h1>
+      <div class="flex items-center gap-2.5">
+        <el-button round @click="importOpen = true">
           <el-icon class="mr-1"><Upload /></el-icon>导入 Markdown
         </el-button>
-        <el-button type="primary" @click="create">
+        <el-button type="primary" round @click="create">
           <el-icon class="mr-1"><Plus /></el-icon>新建文章
         </el-button>
       </div>
@@ -43,14 +43,17 @@
       >
         <RouterLink :to="{ name: 'admin-post-edit', params: { id: item.id } }" class="min-w-0 flex-1 group">
           <div class="flex items-center gap-2.5 min-w-0">
-            <el-tag v-if="item.featured" type="primary" effect="dark" size="small" class="shrink-0">置顶</el-tag>
-            <span class="font-serif text-base font-medium text-inkHeading truncate group-hover:text-glacierPrimary transition">
+            <el-tag v-if="item.featured" type="primary" effect="dark" size="small" round class="shrink-0">置顶</el-tag>
+            <span class="text-base font-semibold text-inkHeading truncate group-hover:text-glacierPrimary transition-colors">
               {{ item.title || '未命名文章' }}
             </span>
           </div>
-          <div class="flex items-center gap-3 mt-1 text-xs text-inkMuted">
-            <span>{{ stateLabel(item.state) }}</span>
-            <span v-if="item.updatedAt">更新于 {{ formatDateTime(item.updatedAt) }}</span>
+          <div class="flex items-center gap-3 mt-1.5 text-xs text-inkMuted">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full" :class="stateDotClass(item.state)"></span>
+              <span>{{ stateLabel(item.state) }}</span>
+            </span>
+            <span v-if="item.updatedAt" class="font-mono">更新于 {{ formatDateTime(item.updatedAt) }}</span>
           </div>
         </RouterLink>
         <el-button type="danger" text @click="confirmDelete(item)">删除</el-button>
@@ -105,6 +108,12 @@ function stateLabel(state: PostState): string {
   if (state === 'UNPUBLISHED') return '未发布'
   if (state === 'PUBLISHED') return '已发布'
   return '有未发布的修改'
+}
+
+function stateDotClass(state: PostState): string {
+  if (state === 'UNPUBLISHED') return 'bg-slate-400'
+  if (state === 'PUBLISHED') return 'bg-[#14B8A6]'
+  return 'bg-glacierPrimary'
 }
 
 function onPageChange(next: number) {

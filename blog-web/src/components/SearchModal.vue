@@ -9,7 +9,7 @@
     align-center
     @closed="onClosed"
   >
-    <div class="flex items-center gap-3 px-1 py-1">
+    <div class="flex items-center gap-3 px-1 pb-3 border-b border-slate-200/65">
       <el-icon class="text-glacierPrimary text-lg shrink-0"><Search /></el-icon>
       <el-input
         ref="inputElement"
@@ -19,10 +19,10 @@
         class="flex-1"
         @input="onInput"
       />
-      <span class="font-mono text-[11px] px-2 py-1 rounded-lg bg-slate-100 text-inkMuted shrink-0">ESC</span>
+      <span class="font-mono text-[11px] px-2 py-1 rounded-lg bg-slate-100/90 text-inkMuted shrink-0">ESC</span>
     </div>
 
-    <div class="max-h-[56vh] overflow-y-auto mt-3 space-y-1.5">
+    <div class="max-h-[56vh] overflow-y-auto mt-3 space-y-1">
       <div v-if="failed" class="py-10 text-center text-sm text-inkMuted">搜索失败，请稍后再试</div>
       <div v-else-if="results.length === 0" class="py-10 text-center text-sm text-inkMuted">没有找到相关文章</div>
       <button
@@ -30,17 +30,25 @@
         :key="post.id"
         type="button"
         data-search-result
-        class="w-full text-left p-3.5 rounded-2xl hover:bg-glacierPrimary/10 transition-colors cursor-pointer group"
+        class="w-full text-left px-3.5 py-3 rounded-2xl hover:bg-glacierPrimary/8 active:scale-[0.995] transition-all cursor-pointer group flex items-center justify-between gap-3"
         @click="select(post)"
       >
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span
-            class="text-sm font-bold text-inkHeading group-hover:text-glacierPrimary"
-            v-html="highlight(post.title)"
-          ></span>
-          <span class="font-mono text-[11px] text-inkMuted shrink-0">{{ formatDate(post.publishedAt) }}</span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span
+              class="text-sm font-bold text-inkHeading group-hover:text-glacierPrimary transition-colors truncate"
+              v-html="highlight(post.title)"
+            ></span>
+            <span class="font-mono text-[11px] text-inkMuted shrink-0">{{ formatDate(post.publishedAt) }}</span>
+          </div>
+          <p class="text-xs text-inkMuted line-clamp-1" v-html="highlight(post.excerpt)"></p>
         </div>
-        <p class="text-xs text-inkMuted line-clamp-1" v-html="highlight(post.excerpt)"></p>
+        <span
+          class="text-xs text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
+          aria-hidden="true"
+        >
+          →
+        </span>
       </button>
     </div>
   </el-dialog>

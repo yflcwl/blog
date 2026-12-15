@@ -1,8 +1,8 @@
 <template>
   <div class="view-enter">
     <div class="flex items-center justify-between mb-6">
-      <h1 class="font-serif text-2xl font-semibold text-inkHeading">标签</h1>
-      <el-button type="primary" data-tag-create @click="openCreate">
+      <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">标签</h1>
+      <el-button type="primary" round data-tag-create @click="openCreate">
         <el-icon class="mr-1"><Plus /></el-icon>新建标签
       </el-button>
     </div>
@@ -18,20 +18,21 @@
         v-for="tag in tags.data.value"
         :key="tag.id"
         data-tag-item
-        class="inline-flex items-center gap-2 rounded-full bg-white/75 hover:bg-white border border-white/95 px-3 py-1.5 text-sm text-inkHeading shadow-sm transition-colors"
+        class="inline-flex items-center gap-2 rounded-full bg-white/68 hover:bg-white/95 backdrop-blur-md border border-white/90 hover:border-glacierPrimary/35 px-3.5 py-2 text-sm text-inkHeading shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:-translate-y-0.5 transition-all"
       >
         <span class="font-medium"># {{ tag.name }}</span>
         <span
           data-tag-count
-          class="font-mono text-[11px] px-1.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F5257]"
+          class="font-mono text-[11px] px-1.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F766E]"
           :title="`${tag.count} 篇文章`"
         >
           {{ tag.count }}
         </span>
+        <span class="w-px h-3 bg-slate-200/90" aria-hidden="true"></span>
         <button
           type="button"
           data-tag-edit
-          class="text-xs text-inkMuted hover:text-glacierPrimary transition cursor-pointer"
+          class="text-xs text-inkMuted hover:text-glacierPrimary transition-colors cursor-pointer"
           @click="openEdit(tag)"
         >
           改名
@@ -39,7 +40,7 @@
         <button
           type="button"
           data-tag-delete
-          class="text-xs text-inkMuted hover:text-red-500 transition cursor-pointer"
+          class="text-xs text-inkMuted hover:text-red-500 transition-colors cursor-pointer"
           @click="confirmDelete(tag)"
         >
           删除

@@ -1,7 +1,7 @@
 <template>
   <RouterLink
     :to="{ name: 'post', params: { slug: post.slug } }"
-    class="glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-5 group"
+    class="glass-card rounded-3xl p-6 sm:p-7 h-full flex flex-col justify-between gap-5 group"
   >
     <div class="space-y-3.5">
       <div class="flex items-center justify-between gap-2">
@@ -31,7 +31,15 @@
 
     <div class="pt-3.5 border-t border-slate-200/55 flex items-center justify-between text-xs font-mono text-inkMuted">
       <span>{{ formatDate(post.publishedAt) }}</span>
-      <span v-if="post.readMinutes > 0">约 {{ post.readMinutes }} 分钟</span>
+      <span class="inline-flex items-center gap-2">
+        <span v-if="post.readMinutes > 0">约 {{ post.readMinutes }} 分钟</span>
+        <span
+          class="text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all font-sans"
+          aria-hidden="true"
+        >
+          →
+        </span>
+      </span>
     </div>
   </RouterLink>
 </template>

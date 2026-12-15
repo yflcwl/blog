@@ -1,6 +1,6 @@
 import { defineConfig, presetWind3 } from 'unocss'
 
-// 字体和颜色照搬定稿原型中的主题配置
+// 全局主题配置：雾面海盐蓝护眼极简美学
 export default defineConfig({
   presets: [presetWind3()],
   theme: {
@@ -11,8 +11,8 @@ export default defineConfig({
     colors: {
       glacierPrimary: '#05A5FA',
       glacierSecondary: '#66D4C8',
-      inkHeading: '#1E293B',
-      inkBody: '#475569',
+      inkHeading: '#0F172A',
+      inkBody: '#334155',
       inkMuted: '#64748B',
     },
   },

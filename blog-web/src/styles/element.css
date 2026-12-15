@@ -1,5 +1,4 @@
-/* Element Plus 主题变量覆盖：把品牌色统一到冰川蓝 #05A5FA / 青 #66D4C8。
-   变量名对应 element-plus 的 CSS 变量，覆盖在 :root 即可全局生效。 */
+/* Element Plus 主题变量覆盖：沉稳冷灰底色 + 纯白毛玻璃 + 冰川蓝 #05A5FA 主色 */
 
 :root {
   --el-color-primary: #05a5fa;
@@ -10,41 +9,33 @@
   --el-color-primary-light-9: #e8f8ff;
   --el-color-primary-dark-2: #0484c8;
 
-  --el-color-success: #66d4c8;
-  --el-color-danger: #f56c6c;
-  --el-color-warning: #e6a23c;
-  --el-color-error: #f56c6c;
+  --el-color-success: #10b981;
+  --el-color-danger: #ef4444;
+  --el-color-warning: #0284c7;
+  --el-color-error: #ef4444;
   --el-color-info: #64748b;
 
-  --el-border-radius-base: 10px;
-  --el-font-family: "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+  --el-border-radius-base: 12px;
+  --el-border-radius-round: 9999px;
+  --el-font-family: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 }
 
-/* Element Plus 的 reset 没有设置 box-sizing，而项目原子类（如 min-h-dvh + py-8）
-   依赖 border-box 让 padding 计入高度。没有它会导致容器高度 = 100dvh + padding 而溢出滚动条。 */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
-/* Element Plus 的 reset 没有清除浏览器默认的 body 边距（tailwind reset 会做），
-   这会导致页面出现多余的滚动条。这里补齐。 */
 html,
 body {
   margin: 0;
   padding: 0;
 }
 
-/* Element Plus 的 preflight 会给 <a> 加下划线，而本项目沿用「链接无下划线」的设计规范。
-   全局恢复无下划线，悬停等交互由各组件的 class 自行控制。 */
 a {
   text-decoration: none;
 }
 
-/* Element Plus 的 reset 只重置了 button 的 font-family，没有像 tailwind reset 那样去掉
-   浏览器默认的 background/border/padding。这里补齐，避免裸 <button> 出现灰底凸起的默认样式。
-   （项目中裸 button 的视觉完全由各自的 class 控制，如 NavBar 的搜索、退出按钮） */
 button {
   background: transparent;
   border: none;
@@ -53,4 +44,51 @@ button {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* 统一弹窗与输入框的高级毛玻璃质感 */
+.el-dialog {
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.16),
+              0 0 0 1px rgba(15, 23, 42, 0.06) !important;
+}
+
+.el-overlay {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+.el-input__wrapper,
+.el-textarea__inner {
+  border-radius: 12px !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease !important;
+}
+
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px #05a5fa inset, 0 0 0 3px rgba(5, 165, 250, 0.14) !important;
+}
+
+.el-button {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              color 0.2s ease,
+              box-shadow 0.2s ease !important;
+}
+
+.el-button:active:not(.is-disabled) {
+  transform: scale(0.98);
+}
+
+.el-message {
+  border-radius: 9999px !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12) !important;
 }

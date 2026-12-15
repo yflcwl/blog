@@ -1,10 +1,15 @@
 <template>
   <div class="view-enter space-y-6">
-    <!-- 顶部操作行：返回按钮，与正文同宽居中 -->
+    <!-- 顶部操作行：轻盈毛玻璃返回胶囊，与正文同宽居中 -->
     <div class="lg:max-w-[820px] lg:mx-auto flex items-center">
-      <el-button round @click="$emit('return')">
-        <el-icon class="mr-1"><ArrowLeft /></el-icon>返回
-      </el-button>
+      <button
+        type="button"
+        class="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/65 hover:bg-white/95 backdrop-blur-md border border-white/90 hover:border-glacierPrimary/35 text-xs sm:text-sm font-medium text-inkBody hover:text-inkHeading shadow-[0_2px_10px_rgba(15,23,42,0.03)] active:scale-95 transition-all cursor-pointer"
+        @click="$emit('return')"
+      >
+        <el-icon class="group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>
+        <span>返回</span>
+      </button>
     </div>
 
     <!-- 正文居中；目录绝对定位贴在正文右侧边缘外侧 -->
@@ -60,10 +65,13 @@
           <RouterLink
             v-if="newer"
             :to="{ name: 'post', params: { slug: newer.slug } }"
-            class="text-left p-4 rounded-2xl bg-white/70 hover:bg-white border border-slate-200/70 hover:border-glacierPrimary/40 transition-all group"
+            class="text-left p-4 rounded-2xl bg-white/60 hover:bg-white/95 border border-slate-200/70 hover:border-glacierPrimary/40 active:scale-[0.99] transition-all group"
           >
-            <div class="text-xs text-inkMuted mb-1">← 上一篇</div>
-            <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary line-clamp-1">
+            <div class="text-xs text-inkMuted mb-1 inline-flex items-center gap-1">
+              <span class="group-hover:-translate-x-0.5 transition-transform">←</span>
+              <span>上一篇</span>
+            </div>
+            <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors line-clamp-1">
               {{ newer.title }}
             </div>
           </RouterLink>
@@ -71,10 +79,13 @@
           <RouterLink
             v-if="older"
             :to="{ name: 'post', params: { slug: older.slug } }"
-            class="text-left sm:text-right p-4 rounded-2xl bg-white/70 hover:bg-white border border-slate-200/70 hover:border-glacierPrimary/40 transition-all group"
+            class="text-left sm:text-right p-4 rounded-2xl bg-white/60 hover:bg-white/95 border border-slate-200/70 hover:border-glacierPrimary/40 active:scale-[0.99] transition-all group"
           >
-            <div class="text-xs text-inkMuted mb-1">下一篇 →</div>
-            <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary line-clamp-1">
+            <div class="text-xs text-inkMuted mb-1 inline-flex items-center gap-1">
+              <span>下一篇</span>
+              <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+            </div>
+            <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors line-clamp-1">
               {{ older.title }}
             </div>
           </RouterLink>

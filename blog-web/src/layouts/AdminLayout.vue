@@ -2,33 +2,50 @@
   <BackgroundOrbs />
   <div
     class="max-w-5xl mx-auto px-4 sm:px-6 min-h-dvh"
-    :class="isLogin ? 'flex items-center justify-center' : 'py-8'"
+    :class="isLogin ? 'flex items-center justify-center' : 'py-6 sm:py-8'"
   >
     <div v-if="!isLogin" class="w-full">
-      <header class="flex items-center justify-between mb-8">
-        <nav class="flex items-center gap-2" aria-label="后台导航">
-          <RouterLink
-            to="/admin/posts"
-            class="px-4 py-1.5 rounded-full text-sm font-medium transition whitespace-nowrap"
-            :class="isActive('admin-posts') ? 'bg-glacierPrimary text-white shadow-sm' : 'bg-white/70 hover:bg-white text-inkBody border border-white/90'"
-          >
-            文章
-          </RouterLink>
-          <RouterLink
-            to="/admin/tags"
-            class="px-4 py-1.5 rounded-full text-sm font-medium transition whitespace-nowrap"
-            :class="isActive('admin-tags') ? 'bg-glacierPrimary text-white shadow-sm' : 'bg-white/70 hover:bg-white text-inkBody border border-white/90'"
-          >
-            标签
-          </RouterLink>
-        </nav>
+      <header
+        class="glass-capsule-nav rounded-full px-3 sm:px-5 py-1.5 flex items-center justify-between gap-3 mb-9"
+      >
         <div class="flex items-center gap-3">
-          <RouterLink to="/" class="text-sm text-inkMuted hover:text-inkHeading transition whitespace-nowrap">
+          <span class="w-2.5 h-2.5 rounded-full brand-dot ml-1 shrink-0" aria-hidden="true"></span>
+          <nav class="flex items-center gap-1" aria-label="后台导航">
+            <RouterLink
+              to="/admin/posts"
+              class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium active:scale-95 transition-all whitespace-nowrap"
+              :class="
+                isActive('admin-posts')
+                  ? 'bg-glacierPrimary text-white shadow-[0_4px_14px_-2px_rgba(5,165,250,0.45)]'
+                  : 'text-inkBody hover:text-inkHeading hover:bg-white/75'
+              "
+            >
+              文章
+            </RouterLink>
+            <RouterLink
+              to="/admin/tags"
+              class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium active:scale-95 transition-all whitespace-nowrap"
+              :class="
+                isActive('admin-tags')
+                  ? 'bg-glacierPrimary text-white shadow-[0_4px_14px_-2px_rgba(5,165,250,0.45)]'
+                  : 'text-inkBody hover:text-inkHeading hover:bg-white/75'
+              "
+            >
+              标签
+            </RouterLink>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <RouterLink
+            to="/"
+            class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-full text-inkMuted hover:text-inkHeading hover:bg-white/75 transition-all whitespace-nowrap"
+          >
             查看前台
           </RouterLink>
           <button
             type="button"
-            class="text-sm text-inkMuted hover:text-inkHeading transition whitespace-nowrap cursor-pointer"
+            class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-full text-inkMuted hover:text-red-500 hover:bg-white/75 active:scale-95 transition-all whitespace-nowrap cursor-pointer"
             @click="logout"
           >
             退出登录
