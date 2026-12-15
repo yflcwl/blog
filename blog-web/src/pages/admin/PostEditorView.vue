@@ -1,6 +1,6 @@
 <template>
+  <BackToTop />
   <div class="view-enter">
-    <BackToTop />
     <div class="flex items-center justify-between mb-6 gap-3 flex-wrap">
       <div class="flex items-center gap-3">
         <button

@@ -128,10 +128,10 @@ body {
   box-shadow: 0 0 12px rgba(5, 165, 250, 0.55);
 }
 
-/* 视图切换渐入 */
+/* 视图切换渐入。只改变透明度，不设置 transform，避免成为 fixed 弹窗/回到顶部按钮的包含块。 */
 @keyframes pageFadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .view-enter {
   animation: pageFadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
