@@ -1,10 +1,9 @@
 <template>
   <div class="view-enter space-y-6">
-    <!-- 顶部操作行：轻盈毛玻璃返回胶囊，与正文同宽居中 -->
-    <div class="lg:max-w-[820px] lg:mx-auto flex items-center">
+    <div class="lg:max-w-[760px] lg:mx-auto flex items-center">
       <button
         type="button"
-        class="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/65 hover:bg-white/95 backdrop-blur-md border border-white/90 hover:border-glacierPrimary/35 text-xs sm:text-sm font-medium text-inkBody hover:text-inkHeading shadow-[0_2px_10px_rgba(15,23,42,0.03)] active:scale-95 transition-all cursor-pointer"
+        class="action action-quiet group"
         @click="$emit('return')"
       >
         <el-icon class="group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>
@@ -13,18 +12,18 @@
     </div>
 
     <!-- 正文居中；目录绝对定位贴在正文右侧边缘外侧 -->
-    <div class="relative lg:max-w-[820px] lg:mx-auto">
+    <div class="relative lg:max-w-[760px] lg:mx-auto">
       <article
         ref="articleElement"
-        class="w-full glass-reading-paper rounded-3xl px-6 sm:px-11 py-8 sm:py-12"
+        class="w-full break-words"
       >
-        <header class="space-y-4 pb-4 border-b border-slate-200/70">
+        <header class="space-y-5 pb-7 border-b border-slate-200/70">
           <div class="flex flex-wrap items-center gap-2.5 text-xs">
             <span class="font-mono text-inkMuted">{{ formatDate(post.publishedAt) }}</span>
             <span class="text-slate-300">·</span>
             <span class="font-mono text-inkMuted">阅读约 {{ post.readMinutes }} 分钟</span>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading leading-snug tracking-tight">
+          <h1 class="text-2xl sm:text-4xl font-bold text-inkHeading leading-snug tracking-tight">
             {{ post.title }}
           </h1>
           <div v-if="post.tags.length" class="flex flex-wrap gap-2 pt-1">
@@ -44,7 +43,6 @@
         <div class="mt-12 pt-8 border-t border-slate-200/70 flex flex-col items-center gap-2.5">
           <el-button
             :type="like.liked.value ? 'primary' : 'default'"
-            round
             size="large"
             :disabled="like.pending.value"
             @click="like.toggle"
@@ -54,7 +52,7 @@
             <span class="text-sm font-medium ml-1">{{ like.liked.value ? '已喜欢' : '喜欢这篇' }}</span>
             <span
               class="font-mono text-xs px-2 py-0.5 rounded-full ml-2"
-              :class="like.liked.value ? 'bg-white/20' : 'bg-glacierSecondary/20 text-[#0F5257]'"
+              :class="like.liked.value ? 'bg-white/20' : 'bg-neutral-100 text-inkBody'"
             >
               {{ like.likes.value }}
             </span>
@@ -68,7 +66,7 @@
             class="text-left p-4 rounded-2xl bg-white/60 hover:bg-white/95 border border-slate-200/70 hover:border-glacierPrimary/40 active:scale-[0.99] transition-all group"
           >
             <div class="text-xs text-inkMuted mb-1 inline-flex items-center gap-1">
-              <span class="group-hover:-translate-x-0.5 transition-transform">←</span>
+              <PageArrow previous />
               <span>上一篇</span>
             </div>
             <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors line-clamp-1">
@@ -83,19 +81,13 @@
           >
             <div class="text-xs text-inkMuted mb-1 inline-flex items-center gap-1">
               <span>下一篇</span>
-              <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+              <PageArrow />
             </div>
             <div class="text-sm font-semibold text-inkHeading group-hover:text-glacierPrimary transition-colors line-clamp-1">
               {{ older.title }}
             </div>
           </RouterLink>
         </nav>
-
-        <div class="mt-8 pt-6 border-t border-slate-200/70 flex items-center justify-center gap-2 font-mono text-xs text-inkMuted">
-          <span>发布于 {{ formatDate(post.publishedAt) }}</span>
-          <span class="text-slate-300">·</span>
-          <span>阅读约 {{ post.readMinutes }} 分钟</span>
-        </div>
 
         <CommentSection :post-id="post.id" />
       </article>
@@ -118,6 +110,7 @@ import { RouterLink } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import type { PostDetail } from '../api/posts'
 import TableOfContents from '../components/TableOfContents.vue'
+import PageArrow from './PageArrow.vue'
 import CommentSection from '../components/CommentSection.vue'
 import { useCodeBlocks } from '../composables/useCodeBlocks'
 import { useLike } from '../composables/useLike'

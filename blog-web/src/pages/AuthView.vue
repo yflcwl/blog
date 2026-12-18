@@ -1,16 +1,16 @@
 <template>
   <div class="min-h-dvh flex items-center justify-center px-4 py-8">
-    <div class="glass-panel rounded-3xl w-full max-w-sm p-8 sm:p-10 view-enter">
+    <div class="glass-panel rounded-2xl w-full max-w-sm p-8 sm:p-10 view-enter">
       <button
         type="button"
-        class="group inline-flex items-center gap-1 text-sm text-inkMuted hover:text-glacierPrimary transition-colors mb-5 cursor-pointer"
+        class="action action-quiet action-sm group mb-5"
         @click="goBack"
       >
         <el-icon class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>
         返回
       </button>
       <div class="flex justify-center mb-3">
-        <span class="w-3 h-3 rounded-full brand-dot"></span>
+        <img src="../assets/mark.svg" width="30" height="25" alt="" />
       </div>
       <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">欢迎回来</h1>
       <p class="text-sm text-inkMuted text-center mb-6">登录或注册后参与互动</p>
@@ -51,7 +51,7 @@
         <el-button
           type="primary"
           size="large"
-          class="w-full brand-button"
+          class="w-full"
           :loading="submitting"
           @click="submitLogin"
         >
@@ -117,7 +117,7 @@
         <el-button
           type="primary"
           size="large"
-          class="w-full brand-button"
+          class="w-full"
           :loading="submitting"
           @click="submitRegister"
         >
@@ -256,16 +256,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.brand-button {
-  --el-button-bg-color: var(--color-primary);
-  --el-button-border-color: var(--color-primary);
-  --el-button-text-color: #fff;
-  --el-button-hover-bg-color: var(--color-secondary);
-  --el-button-hover-border-color: var(--color-secondary);
-  --el-button-hover-text-color: #fff;
-  --el-button-active-bg-color: var(--color-primary);
-  --el-button-active-border-color: var(--color-primary);
-}
 /* 压缩表单项间距，让登录/注册卡片在视口内不溢出、保持垂直居中 */
 .auth-tabs {
   margin-bottom: 8px;

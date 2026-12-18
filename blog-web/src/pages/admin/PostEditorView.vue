@@ -6,7 +6,7 @@
         <button
           type="button"
           data-editor-back
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-panel hover:bg-white text-sm font-medium text-inkHeading hover:text-glacierPrimary transition cursor-pointer"
+          class="action"
           @click="goBack"
         >
           <el-icon><ArrowLeft /></el-icon> 返回列表
@@ -34,7 +34,7 @@
     <div v-else-if="draft.data.value" class="space-y-5">
       <!-- 正文：先写正文，占满整行 -->
       <div class="glass-panel rounded-2xl overflow-hidden flex flex-col">
-        <div class="px-5 py-3 border-b border-slate-200/70 flex items-center justify-between gap-3">
+        <div class="px-5 py-3 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
           <el-radio-group v-model="preview">
             <el-radio-button :value="false">编辑</el-radio-button>
             <el-radio-button :value="true">预览</el-radio-button>

@@ -1,11 +1,9 @@
 <template>
   <ReadingProgress v-if="route.name === 'post'" />
-  <BackgroundOrbs />
   <NavBar v-if="!isAuthPage" />
   <main
     v-if="!isAuthPage"
-    class="mx-auto px-4 sm:px-6 pt-28 sm:pt-32 pb-20 min-h-screen"
-    :class="route.name === 'post' ? 'max-w-7xl' : 'max-w-5xl'"
+    class="journal-width pt-22 sm:pt-27 pb-18 min-h-[calc(100vh-112px)]"
   >
     <RouterView />
   </main>
@@ -19,7 +17,6 @@
 import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import type { PostSummary } from '../api/posts'
-import BackgroundOrbs from '../components/BackgroundOrbs.vue'
 import BackToTop from '../components/BackToTop.vue'
 import NavBar from '../components/NavBar.vue'
 import PageFooter from '../components/PageFooter.vue'

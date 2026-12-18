@@ -1,34 +1,23 @@
 <template>
-  <div class="view-enter max-w-3xl mx-auto space-y-8">
-    <header class="pt-2 sm:pt-4 space-y-2">
+  <div class="view-enter max-w-3xl mx-auto">
+    <header class="page-heading">
+      <OrbitArt />
       <h1 class="text-3xl sm:text-4xl font-bold text-inkHeading tracking-tight">关于</h1>
     </header>
-
-    <section class="glass-panel rounded-3xl p-7 sm:p-11 space-y-6">
-      <div v-if="initial" class="flex items-center gap-4">
-        <div
-          class="w-16 h-16 rounded-2xl brand-gradient text-white flex items-center justify-center text-2xl font-bold shadow-[0_10px_24px_-6px_rgba(5,165,250,0.45)] shrink-0"
-        >
-          {{ initial }}
-        </div>
-        <div v-if="site.site.name" class="text-xl font-bold text-inkHeading tracking-tight">
-          {{ site.site.name }}
-        </div>
-      </div>
-
-      <p v-if="site.site.about" class="text-[15px] sm:text-base text-inkBody leading-[1.9] whitespace-pre-line">
-        {{ site.site.about }}
+    <section class="mt-8 pt-8 border-t border-slate-200 space-y-5">
+      <h2 v-if="site.site.author || site.site.name" class="text-xl font-semibold text-inkHeading">
+        {{ site.site.author || site.site.name }}
+      </h2>
+      <p class="leading-loose whitespace-pre-line break-words">
+        {{ site.site.about || site.site.intro || '欢迎来到我的博客。' }}
       </p>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import OrbitArt from '../components/hero/OrbitArt.vue'
 import { useSiteStore } from '../stores/site'
 
 const site = useSiteStore()
-
-// 名片左上角的方块里放站名的第一个字
-const initial = computed(() => site.site.name.trim().charAt(0))
 </script>

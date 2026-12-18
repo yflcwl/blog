@@ -6,8 +6,7 @@ import { showToast } from './useToast'
 /** 复制成功后按钮上显示“已复制”的时间。 */
 const COPIED_LABEL_MS = 1600
 
-const COPY_BUTTON_CLASS =
-  'text-xs px-2.5 py-1 rounded-md bg-white hover:text-glacierPrimary border border-slate-200/80 text-inkMuted transition-colors cursor-pointer'
+const COPY_BUTTON_CLASS = 'action action-sm'
 
 const LANGUAGE_CLASS = /(?:^|\s)language-([\w-]+)/
 
@@ -77,11 +76,11 @@ export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string
       return
     }
     button.textContent = '已复制'
-    button.classList.add('text-glacierPrimary')
+    button.classList.add('action-primary')
     window.clearTimeout(restoreTimer)
     restoreTimer = window.setTimeout(() => {
       button.textContent = '复制'
-      button.classList.remove('text-glacierPrimary')
+      button.classList.remove('action-primary')
     }, COPIED_LABEL_MS)
   }
 

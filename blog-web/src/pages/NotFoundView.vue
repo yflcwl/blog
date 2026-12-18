@@ -6,7 +6,7 @@
       <p class="text-sm text-inkMuted">你访问的页面可能已被移动或删除。</p>
       <RouterLink
         to="/"
-        class="inline-flex items-center gap-2 rounded-full brand-gradient text-white font-medium px-6 py-2.5 text-sm shadow-sm transition hover:opacity-95"
+        class="action action-primary action-lg"
       >
         回到首页
       </RouterLink>

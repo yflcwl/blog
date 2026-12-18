@@ -1,18 +1,23 @@
 <template>
-  <el-result
-    v-if="state === 'failed'"
-    icon="error"
-    title="内容加载失败"
-    sub-title="请稍后重试"
-  >
-    <template #extra>
-      <el-button type="primary" @click="$emit('retry')">重试</el-button>
+  <div v-if="state" class="flex items-center justify-center gap-4 py-16" role="status">
+    <template v-if="state === 'failed'">
+      <p class="text-sm text-inkBody">内容加载失败</p>
+      <button
+        type="button"
+        class="action action-sm"
+        @click="$emit('retry')"
+      >
+        <el-icon><RefreshRight /></el-icon>
+        重试
+      </button>
     </template>
-  </el-result>
-  <el-empty v-else-if="state === 'empty'" :description="emptyText" />
+    <p v-else class="text-sm text-inkMuted">{{ emptyText }}</p>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { RefreshRight } from '@element-plus/icons-vue'
+
 // 请求失败或没有内容时显示。state 为空时不显示任何内容。
 withDefaults(
   defineProps<{

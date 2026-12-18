@@ -3,7 +3,7 @@
     <el-dialog
       v-model="isOpen"
       title="导入 Markdown"
-      width="640px"
+      width="min(640px, 94vw)"
       modal-class="markdown-import-overlay"
       :append-to-body="false"
       :close-on-click-modal="false"
@@ -35,6 +35,8 @@
             <span class="min-w-0 truncate text-inkHeading">{{ mdFileName }}</span>
             <el-button
               size="small"
+              type="danger"
+              text
               data-import-md-clear
               :disabled="uploading"
               @click.stop.prevent="clearMarkdown"
@@ -85,7 +87,7 @@
                 </div>
               </div>
               <label
-                class="shrink-0 inline-flex items-center px-3 py-1 rounded-lg border border-slate-200 text-xs text-inkHeading hover:border-glacierPrimary cursor-pointer"
+                class="action action-sm shrink-0"
                 :class="uploading ? 'opacity-60 pointer-events-none' : ''"
               >
                 <input

@@ -21,6 +21,7 @@ describe('文章卡片', () => {
   it('显示标题、摘要、日期和阅读时长，点击进入文章页', () => {
     const wrapper = mount(PostCard, { props: { post }, global: { stubs } })
 
+    expect(wrapper.text()).not.toContain('置顶')
     expect(wrapper.text()).toContain('第一篇文章')
     expect(wrapper.text()).toContain('2026-12-06')
     expect(wrapper.text()).toContain('约 6 分钟')
@@ -36,11 +37,12 @@ describe('文章卡片', () => {
     expect(wrapper.text()).not.toContain('分钟')
   })
 
-  it('顶部展示彩色分类小胶囊，无标签时回退为随笔', () => {
+  it('展示首个标签和其余标签数，无标签时回退为随笔', () => {
     const tagged = mount(PostCard, {
-      props: { post: { ...post, tags: ['前端工程', 'Vue'] } },
+      props: { post: { ...post, featured: true, tags: ['前端工程', 'Vue'] } },
       global: { stubs },
     })
+    expect(tagged.text()).toContain('置顶')
     expect(tagged.text()).toContain('前端工程')
     expect(tagged.text()).toContain('+1')
 

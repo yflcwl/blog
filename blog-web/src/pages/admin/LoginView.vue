@@ -1,8 +1,8 @@
 <template>
   <div class="w-full max-w-sm">
-    <div class="glass-panel rounded-3xl w-full p-8 sm:p-10 view-enter">
+    <div class="glass-panel rounded-2xl w-full p-8 sm:p-10 view-enter">
       <div class="flex justify-center mb-3">
-        <span class="w-3 h-3 rounded-full brand-dot"></span>
+        <img src="../../assets/mark.svg" width="30" height="25" alt="" />
       </div>
       <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">登录</h1>
       <p class="text-sm text-inkMuted text-center mb-8">管理文章和站点内容</p>
@@ -27,7 +27,7 @@
         <el-button
           type="primary"
           size="large"
-          class="w-full brand-button"
+          class="w-full"
           :loading="submitting"
           @click="submit"
         >
@@ -66,16 +66,3 @@ async function submit() {
   }
 }
 </script>
-
-<style scoped>
-.brand-button {
-  --el-button-bg-color: var(--gradient-brand);
-  --el-button-border-color: transparent;
-  --el-button-text-color: #fff;
-  --el-button-hover-bg-color: var(--gradient-brand);
-  --el-button-hover-border-color: transparent;
-  --el-button-hover-text-color: #fff;
-  --el-button-active-bg-color: var(--gradient-brand);
-  --el-button-active-border-color: transparent;
-}
-</style>

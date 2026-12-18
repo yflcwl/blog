@@ -1,19 +1,19 @@
 <template>
   <div class="view-enter">
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
       <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">文章</h1>
-      <div class="flex items-center gap-2.5">
-        <el-button round @click="importOpen = true">
+      <div class="flex items-center">
+        <el-button @click="importOpen = true">
           <el-icon class="mr-1"><Upload /></el-icon>导入 Markdown
         </el-button>
-        <el-button type="primary" round @click="create">
+        <el-button type="primary" @click="create">
           <el-icon class="mr-1"><Plus /></el-icon>新建文章
         </el-button>
       </div>
     </div>
 
     <el-radio-group v-model="filter" class="mb-6" size="default">
-      <el-radio-button :value="null">全部</el-radio-button>
+      <el-radio-button value="ALL">全部</el-radio-button>
       <el-radio-button value="UNPUBLISHED">未发布</el-radio-button>
       <el-radio-button value="PUBLISHED">已发布</el-radio-button>
       <el-radio-button value="PUBLISHED_WITH_CHANGES">有未发布的修改</el-radio-button>
@@ -35,7 +35,7 @@
       description="还没有文章"
     />
 
-    <ul v-else-if="posts.data.value" class="space-y-3">
+    <ul v-else-if="posts.data.value" class="space-y-3 p-0">
       <li
         v-for="item in filtered"
         :key="item.id"
@@ -48,7 +48,7 @@
               {{ item.title || '未命名文章' }}
             </span>
           </div>
-          <div class="flex items-center gap-3 mt-1.5 text-xs text-inkMuted">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-inkMuted">
             <span class="inline-flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full" :class="stateDotClass(item.state)"></span>
               <span>{{ stateLabel(item.state) }}</span>
@@ -92,7 +92,7 @@ const router = useRouter()
 
 const page = computed(() => pageNumber(route.query.page))
 
-const filter = ref<PostState | null>(null)
+const filter = ref<PostState | 'ALL'>('ALL')
 const importOpen = ref(false)
 
 const posts = useFetch(page, () => listPosts(page.value, size))
@@ -100,7 +100,7 @@ const posts = useFetch(page, () => listPosts(page.value, size))
 // 状态筛选在浏览器里做：个人博客文章量不大，无需再改后端接口
 const filtered = computed(() => {
   const list = posts.data.value?.list ?? []
-  if (filter.value === null) return list
+  if (filter.value === 'ALL') return list
   return list.filter((item) => item.state === filter.value)
 })
 
@@ -133,7 +133,7 @@ async function confirmDelete(item: AdminPostItem) {
     await ElMessageBox.confirm(
       `确定删除「${item.title || '未命名文章'}」吗？此操作不可恢复。`,
       '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      { type: 'warning', confirmButtonText: '删除', confirmButtonType: 'danger', cancelButtonText: '取消' },
     )
   } catch {
     return

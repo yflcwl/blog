@@ -2,7 +2,7 @@
   <el-dialog
     v-model="isOpen"
     :show-close="false"
-    width="600px"
+    width="min(600px, 94vw)"
     class="search-dialog"
     :lock-scroll="true"
     :append-to-body="false"
@@ -30,7 +30,7 @@
         :key="post.id"
         type="button"
         data-search-result
-        class="w-full text-left px-3.5 py-3 rounded-2xl hover:bg-glacierPrimary/8 active:scale-[0.995] transition-all cursor-pointer group flex items-center justify-between gap-3"
+        class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-glacierPrimary/8 focus-visible:bg-glacierPrimary/8 active:bg-glacierPrimary/12 transition-colors cursor-pointer group flex items-center justify-between gap-3"
         @click="select(post)"
       >
         <div class="min-w-0 flex-1">
@@ -44,7 +44,7 @@
           <p class="text-xs text-inkMuted line-clamp-1" v-html="highlight(post.excerpt)"></p>
         </div>
         <span
-          class="text-xs text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
+          class="text-base text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-focus-visible:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
           aria-hidden="true"
         >
           →

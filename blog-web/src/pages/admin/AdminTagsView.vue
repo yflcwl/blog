@@ -2,7 +2,7 @@
   <div class="view-enter">
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl sm:text-3xl font-bold text-inkHeading tracking-tight">标签</h1>
-      <el-button type="primary" round data-tag-create @click="openCreate">
+      <el-button type="primary" data-tag-create @click="openCreate">
         <el-icon class="mr-1"><Plus /></el-icon>新建标签
       </el-button>
     </div>
@@ -18,12 +18,12 @@
         v-for="tag in tags.data.value"
         :key="tag.id"
         data-tag-item
-        class="inline-flex items-center gap-2 rounded-full bg-white/68 hover:bg-white/95 backdrop-blur-md border border-white/90 hover:border-glacierPrimary/35 px-3.5 py-2 text-sm text-inkHeading shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:-translate-y-0.5 transition-all"
+        class="glass-panel inline-flex items-center gap-1 rounded-xl pl-3 pr-1 py-1 text-sm text-inkHeading"
       >
-        <span class="font-medium"># {{ tag.name }}</span>
+        <span class="font-medium truncate"># {{ tag.name }}</span>
         <span
           data-tag-count
-          class="font-mono text-[11px] px-1.5 py-0.5 rounded-full bg-glacierSecondary/20 text-[#0F766E]"
+          class="font-mono text-[11px] px-1.5 py-0.5 rounded-full bg-glacierPrimary/8 text-glacierPrimary"
           :title="`${tag.count} 篇文章`"
         >
           {{ tag.count }}
@@ -32,7 +32,7 @@
         <button
           type="button"
           data-tag-edit
-          class="text-xs text-inkMuted hover:text-glacierPrimary transition-colors cursor-pointer"
+          class="action action-sm action-quiet"
           @click="openEdit(tag)"
         >
           改名
@@ -40,7 +40,7 @@
         <button
           type="button"
           data-tag-delete
-          class="text-xs text-inkMuted hover:text-red-500 transition-colors cursor-pointer"
+          class="action action-sm action-quiet action-danger"
           @click="confirmDelete(tag)"
         >
           删除
@@ -52,7 +52,7 @@
   <el-dialog
     v-model="dialogOpen"
     :title="dialogTitle"
-    width="420px"
+    width="min(420px, 94vw)"
     :append-to-body="false"
     :close-on-click-modal="!submitting"
     :close-on-press-escape="!submitting"
@@ -148,7 +148,7 @@ async function confirmDelete(tag: AdminTagItem) {
     await ElMessageBox.confirm(
       `删除后相关文章会移除该标签，文章本身保留。确定删除标签「${tag.name}」吗？`,
       '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      { type: 'warning', confirmButtonText: '删除', confirmButtonType: 'danger', cancelButtonText: '取消' },
     )
   } catch {
     return

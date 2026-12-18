@@ -19,7 +19,7 @@ watch(
   [() => route.fullPath, () => site.site.name],
   () => {
     if (route.name !== 'post') {
-      document.title = pageTitle(route.meta.title, site.site.name)
+      document.title = pageTitle(route.meta.title, site.site.name) || 'Blog'
     }
   },
   { immediate: true },

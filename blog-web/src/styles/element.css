@@ -1,13 +1,11 @@
-/* Element Plus 主题变量覆盖：沉稳冷灰底色 + 纯白毛玻璃 + 冰川蓝 #05A5FA 主色 */
-
 :root {
-  --el-color-primary: #05a5fa;
-  --el-color-primary-light-3: #4dbcfb;
-  --el-color-primary-light-5: #82d2fc;
-  --el-color-primary-light-7: #b7e8fe;
-  --el-color-primary-light-8: #d2f1fe;
-  --el-color-primary-light-9: #e8f8ff;
-  --el-color-primary-dark-2: #0484c8;
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-3: #4f7de3;
+  --el-color-primary-light-5: #90aff2;
+  --el-color-primary-light-7: #c5d8fc;
+  --el-color-primary-light-8: #dbe8ff;
+  --el-color-primary-light-9: #eef5ff;
+  --el-color-primary-dark-2: #194bb9;
 
   --el-color-success: #10b981;
   --el-color-danger: #ef4444;
@@ -15,9 +13,9 @@
   --el-color-error: #ef4444;
   --el-color-info: #64748b;
 
-  --el-border-radius-base: 12px;
+  --el-border-radius-base: 8px;
   --el-border-radius-round: 9999px;
-  --el-font-family: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --el-font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 }
 
 *,
@@ -46,15 +44,8 @@ button {
   cursor: pointer;
 }
 
-/* 统一弹窗与输入框的高级毛玻璃质感 */
 .el-dialog {
-  border-radius: 24px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.16),
-              0 0 0 1px rgba(15, 23, 42, 0.06) !important;
+  --el-dialog-border-radius: 16px;
 }
 
 .el-overlay {
@@ -65,30 +56,162 @@ button {
 
 .el-input__wrapper,
 .el-textarea__inner {
-  border-radius: 12px !important;
+  border-radius: 8px !important;
   transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease !important;
 }
 
 .el-input__wrapper.is-focus,
 .el-textarea__inner:focus {
-  box-shadow: 0 0 0 1px #05a5fa inset, 0 0 0 3px rgba(5, 165, 250, 0.14) !important;
+  box-shadow: 0 0 0 1px var(--color-primary) inset, 0 0 0 3px rgba(36, 94, 219, 0.12) !important;
 }
 
-.el-button {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 0.2s ease,
-              border-color 0.2s ease,
-              color 0.2s ease,
-              box-shadow 0.2s ease !important;
+/* 原生按钮、按钮式链接和 Element Plus 共用尺寸与交互。 */
+.action, .el-button {
+  --el-button-bg-color: #fff;
+  --el-button-border-color: #d4e0f0;
+  --el-button-text-color: #2c476d;
+  --el-button-hover-bg-color: #f6faff;
+  --el-button-hover-border-color: #a3bff3;
+  --el-button-hover-text-color: var(--color-primary);
+  --el-button-active-bg-color: #e9f2ff;
+  --el-button-active-border-color: #a3bff3;
+  --el-button-active-text-color: var(--color-secondary);
+  --el-button-outline-color: #689bfa;
+  height: 38px;
+  border-radius: 10px;
+  font-weight: 500;
+  box-shadow: 0 2px 4px #1b406009;
+  transition: transform .2s var(--ease-out-expo), box-shadow .2s,
+              background-color .2s, border-color .2s, color .2s;
 }
-
-.el-button:active:not(.is-disabled) {
-  transform: scale(0.98);
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 16px;
+  cursor: pointer;
+  color: var(--el-button-text-color);
+  background-color: var(--el-button-bg-color);
+  border: 1px solid var(--el-button-border-color);
+}
+.action-sm, .el-button--small {
+  height: 32px;
+  padding-inline: 11px;
+  gap: 5px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.action-lg, .el-button--large {
+  height: 44px;
+  padding-inline: 20px;
+  border-radius: 12px;
+}
+.action-primary, .el-button--primary {
+  background-image: linear-gradient(115deg, #407dff80, transparent 60%, #1236ba40);
+  --el-button-bg-color: var(--color-primary);
+  --el-button-border-color: #2359ce;
+  --el-button-text-color: white;
+  --el-button-hover-bg-color: #174eca;
+  --el-button-hover-border-color: #194bb9;
+  --el-button-hover-text-color: white;
+  --el-button-active-bg-color: #1844af;
+  --el-button-active-border-color: #1844af;
+  --el-button-active-text-color: white;
+  box-shadow: inset 0 1px #ffffff38, 0 3px 7px #144fc420;
+}
+.action-quiet, .el-button.is-text {
+  --el-button-bg-color: transparent;
+  --el-button-border-color: transparent;
+  --el-button-hover-bg-color: #e6efff;
+  --el-button-hover-border-color: transparent;
+  --el-button-active-border-color: transparent;
+  box-shadow: none;
+}
+.el-button--danger {
+  --el-button-bg-color: #c93643;
+  --el-button-border-color: #c93643;
+  --el-button-text-color: white;
+  --el-button-hover-bg-color: #b12835;
+  --el-button-hover-border-color: #b12835;
+  --el-button-hover-text-color: white;
+  --el-button-active-bg-color: #9c202b;
+  --el-button-active-border-color: #9c202b;
+  --el-button-active-text-color: white;
+}
+.action-danger, .el-button--danger.is-text {
+  --el-button-text-color: #bf3541;
+  --el-button-hover-text-color: #ab2331;
+  --el-button-hover-bg-color: #ffedf0;
+  --el-button-active-bg-color: #ffdee4;
+  --el-button-active-text-color: #9c202b;
+}
+.action-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.action:focus-visible, .el-button:focus-visible {
+  outline: 2px solid var(--el-button-outline-color);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .action:hover, .el-button.is-text:not(.is-disabled):hover {
+    color: var(--el-button-hover-text-color);
+    border-color: var(--el-button-hover-border-color);
+    background-color: var(--el-button-hover-bg-color);
+  }
+  :is(.action, .el-button):not(:disabled, .is-disabled, .is-loading, .is-text, .action-quiet):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px #254c851a;
+  }
+  :is(.action-primary, .el-button--primary):not(:disabled, .is-disabled, .is-loading):hover {
+    box-shadow: inset 0 1px #ffffff38, 0 6px 15px #245edb38;
+  }
+}
+:is(.action, .el-button):not(:disabled, .is-disabled, .is-loading):active {
+  transform: translateY(0) scale(.97);
+  box-shadow: none;
+  background-color: var(--el-button-active-bg-color);
+  color: var(--el-button-active-text-color);
+  transition-duration: .08s;
+}
+.el-button:is(.is-disabled, .is-loading) {
+  box-shadow: none;
+}
+.el-button.is-loading { cursor: progress; }
+.el-pagination.is-background :is(button, .el-pager li) {
+  --el-pagination-border-radius: 9px;
+  transition: color .18s, background-color .18s;
+}
+.el-radio-button {
+  --el-radio-button-checked-bg-color: #e8f1ff;
+  --el-radio-button-checked-text-color: var(--color-secondary);
+  --el-radio-button-checked-border-color: #b9d1f7;
+}
+.el-radio-button .el-radio-button__inner {
+  padding: 10px clamp(7px, 2vw, 16px);
+  font-size: 13px;
+  transition: color .18s, background-color .18s;
+}
+.el-radio-button:not(.is-active) .el-radio-button__original-radio:enabled + .el-radio-button__inner:hover {
+  background: #f5f9ff;
+}
+.el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
+  outline-color: var(--color-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.action, .el-button, .el-radio-button__inner) {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 .el-message {
   border-radius: 9999px !important;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 8px 32px -8px rgba(15, 23, 42, 0.12) !important;
 }

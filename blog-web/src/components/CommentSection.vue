@@ -17,7 +17,6 @@
       <div class="flex justify-end mt-2">
         <el-button
           type="primary"
-          round
           size="small"
           :loading="submitting"
           :disabled="!content.trim()"
