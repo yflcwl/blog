@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import {
@@ -136,6 +136,7 @@ import {
   getDraft,
   publishPost,
   saveDraft,
+  type DraftRequest,
   type DraftResponse,
 } from '../../api/admin'
 import { listAdminTags } from '../../api/adminTags'
@@ -143,6 +144,7 @@ import { uploadImage } from '../../api/upload'
 import BackToTop from '../../components/BackToTop.vue'
 import MarkdownPreview from '../../components/MarkdownPreview.vue'
 import { useFetch } from '../../composables/useFetch'
+import { registerLeaveGuard } from '../../composables/useLeaveGuard'
 import { insertImageMarkdown } from '../../utils/markdownInsert'
 
 const route = useRoute()
@@ -178,6 +180,17 @@ const selectedTags = ref<string[]>([])
 
 const saving = ref(false)
 
+interface LeaveDecision {
+  allow: boolean
+  syncNewPostRouteId?: string
+}
+
+// 离开守卫内部状态：程序替换地址放行一次、退出登录已确认放行一次、进行中的离开决策共享给并发导航
+let allowInternalReplace = false
+let skipNextLeaveCheck = false
+let pendingLeave: Promise<LeaveDecision> | null = null
+let syncNewPostRouteTimer: number | null = null
+
 // 正文区的编辑 / 预览视角切换
 const preview = ref(false)
 
@@ -208,11 +221,10 @@ const form = reactive({
   featured: false,
 })
 
-/** 是否修改过但还没保存。用于离开时的提示。 */
-const dirty = ref(false)
-
 // 工作副本加载后填入表单，并记录作为“干净”的基准
 const savedSnapshot = ref('')
+/** 是否修改过但还没保存。用于离开时的提示。 */
+const dirty = computed(() => draft.data.value !== null && snapshot() !== savedSnapshot.value)
 watch(
   () => draft.data.value,
   (loaded) => {
@@ -224,19 +236,8 @@ watch(
     selectedTags.value = splitTagNames(loaded.tags)
     form.featured = loaded.featured
     savedSnapshot.value = snapshot()
-    dirty.value = false
   },
   { immediate: true },
-)
-
-// 表单任一字段变化时标记为有未保存修改
-watch(
-  () => [form.title, form.slug, form.excerpt, form.contentMd, selectedTags.value, form.featured],
-  () => {
-    if (draft.data.value) {
-      dirty.value = snapshot() !== savedSnapshot.value
-    }
-  },
 )
 
 /** 把逗号分隔的标签字符串拆成去重后的名称数组（与后端 DraftRequest.splitTagNames 一致）。 */
@@ -251,18 +252,20 @@ function snapshot(): string {
   return JSON.stringify([form.title, form.slug, form.excerpt, form.contentMd, selectedTags.value, form.featured])
 }
 
-function buildRequest() {
+function captureSubmission(): { request: DraftRequest; snapshot: string } {
+  const title = form.title
+  const slug = form.slug
+  const excerpt = form.excerpt
+  const contentMd = form.contentMd
+  const tags = [...selectedTags.value]
+  const featured = form.featured
   return {
-    title: form.title,
-    slug: form.slug,
-    excerpt: form.excerpt,
-    contentMd: form.contentMd,
-    tags: selectedTags.value.join(','),
-    featured: form.featured,
+    request: { title, slug, excerpt, contentMd, tags: tags.join(','), featured },
+    snapshot: JSON.stringify([title, slug, excerpt, contentMd, tags, featured]),
   }
 }
 
-async function saveDraftInternal(syncRoute = true): Promise<string> {
+async function saveDraftRequest(request: DraftRequest): Promise<string> {
   let id = currentId.value
   let created = false
   if (!id) {
@@ -272,7 +275,7 @@ async function saveDraftInternal(syncRoute = true): Promise<string> {
     created = true
   }
   try {
-    await saveDraft(id, buildRequest())
+    await saveDraft(id, request)
   } catch (e) {
     if (created) {
       await deletePost(id).catch(() => {})
@@ -280,19 +283,27 @@ async function saveDraftInternal(syncRoute = true): Promise<string> {
     }
     throw e
   }
-  if (syncRoute && route.name === 'admin-post-new') {
-    await router.replace({ name: 'admin-post-edit', params: { id } })
-  }
   return id
+}
+
+async function syncNewPostRoute(id: string): Promise<void> {
+  if (route.name !== 'admin-post-new') return
+  allowInternalReplace = true
+  try {
+    await router.replace({ name: 'admin-post-edit', params: { id } })
+  } finally {
+    allowInternalReplace = false
+  }
 }
 
 async function save() {
   if (saving.value || uploadingImages.value) return
+  const submission = captureSubmission()
   saving.value = true
   try {
-    await saveDraftInternal()
-    savedSnapshot.value = snapshot()
-    dirty.value = false
+    const id = await saveDraftRequest(submission.request)
+    savedSnapshot.value = submission.snapshot
+    await syncNewPostRoute(id)
     ElMessage.success('已保存草稿')
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '保存失败')
@@ -303,10 +314,27 @@ async function save() {
 
 async function goBack() {
   if (saving.value || uploadingImages.value) return
-  if (!dirty.value) {
-    await router.push({ name: 'admin-posts' })
-    return
+  await router.push({ name: 'admin-posts' })
+}
+
+function confirmLeave(): Promise<LeaveDecision> {
+  if (pendingLeave) return pendingLeave
+  if (saving.value || uploadingImages.value) {
+    return Promise.resolve({ allow: false })
   }
+  if (!dirty.value) {
+    return Promise.resolve({ allow: true })
+  }
+  const flow = runLeaveFlow()
+  pendingLeave = flow
+  const clear = () => {
+    if (pendingLeave === flow) pendingLeave = null
+  }
+  void flow.then(clear, clear)
+  return flow
+}
+
+async function runLeaveFlow(): Promise<LeaveDecision> {
   try {
     await ElMessageBox.confirm('是否存草稿', '提示', {
       confirmButtonText: '存草稿',
@@ -315,24 +343,63 @@ async function goBack() {
       type: 'warning',
     })
   } catch (e) {
-    if (e === 'cancel') {
-      await router.push({ name: 'admin-posts' })
-    }
-    return
+    return { allow: e === 'cancel' }
   }
-  if (saving.value || uploadingImages.value) return
+  if (saving.value || uploadingImages.value) return { allow: false }
+  const submission = captureSubmission()
   saving.value = true
   try {
-    await saveDraftInternal(false)
-    savedSnapshot.value = snapshot()
-    dirty.value = false
-    await router.push({ name: 'admin-posts' })
+    const id = await saveDraftRequest(submission.request)
+    savedSnapshot.value = submission.snapshot
+    if (snapshot() !== submission.snapshot) {
+      ElMessage.warning('保存期间有新输入尚未保存')
+      return { allow: false, syncNewPostRouteId: id }
+    }
+    return { allow: true }
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    return { allow: false }
   } finally {
     saving.value = false
   }
 }
+
+function scheduleNewPostRouteSync(id: string) {
+  if (syncNewPostRouteTimer !== null) return
+  syncNewPostRouteTimer = window.setTimeout(() => {
+    syncNewPostRouteTimer = null
+    void syncNewPostRoute(id)
+  }, 0)
+}
+
+async function checkLeave(): Promise<boolean> {
+  const decision = await confirmLeave()
+  if (!decision.allow) {
+    if (decision.syncNewPostRouteId) {
+      scheduleNewPostRouteSync(decision.syncNewPostRouteId)
+    }
+    return false
+  }
+  return true
+}
+
+onBeforeRouteLeave(async () => {
+  if (allowInternalReplace) {
+    allowInternalReplace = false
+    return true
+  }
+  if (skipNextLeaveCheck) {
+    skipNextLeaveCheck = false
+    return true
+  }
+  return await checkLeave()
+})
+
+const unregisterLeaveGuard = registerLeaveGuard(async () => {
+  const allowed = await checkLeave()
+  if (allowed) skipNextLeaveCheck = true
+  return allowed
+})
 
 async function publish() {
   if (saving.value || uploadingImages.value) return
@@ -346,19 +413,25 @@ async function publish() {
     return
   }
   if (saving.value || uploadingImages.value) return
+  const submission = captureSubmission()
   saving.value = true
   let savedId: string | null = null
   try {
-    const id = await saveDraftInternal(false)
+    const id = await saveDraftRequest(submission.request)
     savedId = id
-    savedSnapshot.value = snapshot()
-    dirty.value = false
+    savedSnapshot.value = submission.snapshot
     await publishPost(id)
+    if (snapshot() !== submission.snapshot) {
+      await syncNewPostRoute(id).catch(() => {})
+      ElMessage.warning('已发布，但发布期间有新输入尚未保存')
+      return
+    }
     ElMessage.success('已发布')
+    saving.value = false
     await router.push({ name: 'admin-posts' })
   } catch (e) {
-    if (savedId && route.name === 'admin-post-new') {
-      await router.replace({ name: 'admin-post-edit', params: { id: savedId } }).catch(() => {})
+    if (savedId) {
+      await syncNewPostRoute(savedId).catch(() => {})
     }
     ElMessage.error(e instanceof Error ? e.message : '发布失败')
   } finally {
@@ -568,6 +641,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   unbindTextareaSelectionTracking()
+  unregisterLeaveGuard()
 })
 </script>
 

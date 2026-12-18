@@ -610,6 +610,16 @@ D:/JavaProject/blog
 - 文档同步更新标签草稿同步范围与非法 JSON 错误说明，并补充编辑器挂载仍加载标签的说明。
 - 验证：`mvn test` 通过（后端共 101 个测试）；`blog-web` 的 `npm run typecheck`、`npm test`（29 个测试文件、178 个测试）和 `npm run build` 均通过；`git diff --check` 无输出。
 
+### 2026-12-18：编辑器未保存保护与保存快照修正（清单 01、02）
+
+- `PostEditorView.vue` 新增 `captureSubmission`、`saveDraftRequest`、`syncNewPostRoute`：保存草稿、离开时存草稿和发布都在操作开始时抓取一次提交请求与快照，成功后只确认这份提交快照；请求期间继续输入仍算未保存，再次保存可提交新内容，新建文章首次保存失败继续删除补偿且不重复创建。
+- 新增 `composables/useLeaveGuard.ts`，编辑器通过 `onBeforeRouteLeave` 统一拦截顶部导航、返回列表、浏览器后退等站内跳转；离开确认沿用“是否存草稿 / 存草稿 / 不保存”，关闭/ESC 或保存失败留在编辑器。保存或图片上传进行中不弹确认、不重复保存；离开确认或存草稿进行中再次导航会共享同一个决策，不叠加弹窗、不重复保存并最终到达最新目标；新建文章离开存草稿期间有更新输入时拦下导航后再同步到编辑地址。
+- `AdminLayout.vue` 的退出登录先执行当前页面离开守卫，允许后才调用退出接口并跳转登录页；取消、关闭或保存失败时保留令牌和输入，选存草稿时请求仍携带有效令牌。
+- 发布成功后无新输入才提示“已发布”并返回文章列表；发布期间有新输入时留在编辑器并提示未保存；内部地址替换与发布成功跳转不重复弹窗。`beforeunload` 继续使用 `dirty` 状态。
+- 测试：`PostEditorView.test.ts` 增加延迟响应保存/创建/发布、路由离开三选确认、浏览器后退、确认重入与并发导航保存/离开、保存和图片上传中导航、新建地址同步与 `beforeunload` 用例；新增 `AdminLayout.test.ts` 覆盖顶部导航与退出登录（关闭、放弃、存草稿、保存失败、非编辑器页面、保存/上传中退出、确认中再次退出）。
+- 验证：`blog-web` 的 `npm run typecheck` 通过；`npm test` 通过（32 个测试文件、208 个测试）；`npm run build` 通过（仅有原有的 chunk 体积提示）；`git diff --check` 无输出。
+- 文档同步更新 `docs/01-design.md` 第 7.7 节与 `docs/05-feature-checklist.md`（勾选 01、02）。
+
 ## 6. 需要你决定的事项
 
 1. **groupId 和包名**：已按 `com.blog` 执行。

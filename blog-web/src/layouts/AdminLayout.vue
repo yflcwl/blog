@@ -62,6 +62,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { runActiveLeaveGuard } from '../composables/useLeaveGuard'
 
 const route = useRoute()
 const router = useRouter()
@@ -75,6 +76,7 @@ function isActive(name: string) {
 }
 
 async function logout() {
+  if (!(await runActiveLeaveGuard())) return
   await auth.logout()
   await router.replace({ name: 'admin-login' })
 }

@@ -1,7 +1,8 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import PostEditorView from './PostEditorView.vue'
 import BackToTop from '../../components/BackToTop.vue'
 import { createPost, deletePost, getDraft, publishPost, saveDraft } from '../../api/admin'
@@ -30,14 +31,20 @@ let wrapper: VueWrapper | null = null
 let activeRouter: ReturnType<typeof createRouter> | null = null
 
 const Stub = { render: () => null }
+const RouterViewHost = defineComponent({
+  setup() {
+    return () => h(RouterView)
+  },
+})
 
 function createTestRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/admin/posts', name: 'admin-posts', component: Stub },
-      { path: '/admin/posts/new', name: 'admin-post-new', component: Stub },
-      { path: '/admin/posts/:id/edit', name: 'admin-post-edit', component: Stub },
+      { path: '/admin/posts/new', name: 'admin-post-new', component: PostEditorView },
+      { path: '/admin/posts/:id/edit', name: 'admin-post-edit', component: PostEditorView },
+      { path: '/admin/tags', name: 'admin-tags', component: Stub },
     ],
   })
 }
@@ -48,7 +55,7 @@ async function mountAt(path: string) {
   await router.push(path)
   await router.isReady()
 
-  const mounted = mount(PostEditorView, {
+  const mounted = mount(RouterViewHost, {
     attachTo: document.body,
     global: { plugins: [ElementPlus, router] },
   })
@@ -117,6 +124,16 @@ function actionButton(w: VueWrapper, text: string) {
 
 function imageFile(name: string, type = 'image/png') {
   return new File(['image-bytes'], name, { type })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 describe('文章编辑器图片上传', () => {
@@ -734,5 +751,327 @@ describe('文章编辑器图片上传', () => {
 
     expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('保存请求进行中继续输入时，只把实际提交的内容标记为已保存', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')
+    const w = await mountEditor('A')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('B')
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(contentValue(w)).toBe('B')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: 'B' }))
+  })
+
+  it('新建文章首次保存请求进行中继续输入时，提交点击时的内容且不重复创建', async () => {
+    const creating = deferred<{ id: string }>()
+    createPostMock.mockReturnValueOnce(creating.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('close')
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('A')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await w.vm.$nextTick()
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+
+    await contentTextarea(w).setValue('B')
+    creating.resolve({ id: 'new-1' })
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: 'A' }),
+    )
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenLastCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: 'B' }),
+    )
+  })
+
+  it('返回确认选择存草稿时若保存期间继续输入则留在编辑器', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始内容')
+    await contentTextarea(w).setValue('A')
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('B')
+    pending.resolve({} as never)
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+    expect(contentValue(w)).toBe('B')
+    expect(warningSpy).toHaveBeenCalledWith('保存期间有新输入尚未保存')
+  })
+
+  it('发布过程中继续输入时留在编辑器并提示新输入尚未保存', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const saving = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(saving.promise)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('A')
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('new-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('B')
+    saving.resolve({} as never)
+    await flushPromises()
+
+    expect(publishPostMock).toHaveBeenCalledWith('new-1')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+    expect(contentValue(w)).toBe('B')
+    expect(warningSpy).toHaveBeenCalledWith('已发布，但发布期间有新输入尚未保存')
+    expect(successSpy).not.toHaveBeenCalledWith('已发布')
+  })
+
+  it('有未保存内容时通过站内路由离开会确认，选择不保存后离开', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('未保存内容')
+
+    await activeRouter!.push('/admin/tags')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledWith('是否存草稿', '提示', {
+      confirmButtonText: '存草稿',
+      cancelButtonText: '不保存',
+      distinguishCancelAndClose: true,
+      type: 'warning',
+    })
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/tags')
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('路由离开选择存草稿时保存后直接到达原目标，不在中途跳编辑地址', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('要保存的内容')
+
+    await activeRouter!.push('/admin/tags')
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '要保存的内容' }),
+    )
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/tags')
+  })
+
+  it('浏览器后退时保护未保存内容，选择不保存可回到上一页', async () => {
+    const router = createTestRouter()
+    activeRouter = router
+    await router.push('/admin/posts')
+    await router.push('/admin/posts/new')
+    await router.isReady()
+    const w = mount(RouterViewHost, {
+      attachTo: document.body,
+      global: { plugins: [ElementPlus, router] },
+    })
+    wrapper = w
+    await flushPromises()
+    await contentTextarea(w).setValue('后退前的内容')
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+
+    router.back()
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('离开确认未结束时再次导航不会重复弹窗', async () => {
+    const pendingConfirm = deferred<never>()
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(pendingConfirm.promise as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('内容')
+
+    const first = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    const second = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    pendingConfirm.reject('close')
+    await Promise.allSettled([first, second])
+    await flushPromises()
+    expect(contentValue(w)).toBe('内容')
+  })
+
+  it('保存进行中切换路由被阻止且不弹离开确认', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const w = await mountEditor('初始内容')
+    await contentTextarea(w).setValue('保存中')
+    await actionButton(w, '保存草稿').trigger('click')
+    await w.vm.$nextTick()
+
+    await activeRouter!.push('/admin/tags')
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    pending.resolve({} as never)
+    await flushPromises()
+  })
+
+  it('离开确认未结束时再次导航，随后选择存草稿只保存一次并到达最新目标', async () => {
+    const pendingConfirm = deferred<never>()
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(pendingConfirm.promise as never)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('内容')
+
+    const first = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    const second = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+
+    pendingConfirm.resolve('confirm' as never)
+    await Promise.allSettled([first, second])
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '内容' }),
+    )
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('离开存草稿保存进行中再次导航时只保存一次并到达最新目标', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const pendingSave = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pendingSave.promise)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('内容')
+
+    const first = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    const second = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    pendingSave.resolve({} as never)
+    await Promise.allSettled([first, second])
+    await flushPromises()
+
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('图片上传进行中切换路由被阻止且不弹离开确认', async () => {
+    let resolveUpload: (value: { url: string }) => void = () => {}
+    uploadImageMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpload = resolve
+      }),
+    )
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const w = await mountEditor('正文')
+    focusAt(w, 2)
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('pending-nav.png')])
+    await w.vm.$nextTick()
+
+    await activeRouter!.push('/admin/tags')
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+
+    resolveUpload({ url: 'https://example.com/pending-nav.png' })
+    await flushPromises()
+  })
+
+  it('新建文章保存后地址替换与保存后再离开都不会重复弹窗', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('保存一次')
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+    expect(confirmSpy).not.toHaveBeenCalled()
+
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    expect(confirmSpy).not.toHaveBeenCalled()
+  })
+
+  it('新建文章离开存草稿期间继续输入时留在编辑器并把地址同步为编辑页', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('A')
+
+    const navigation = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('new-1', expect.objectContaining({ contentMd: 'A' }))
+    await contentTextarea(w).setValue('B')
+    pending.resolve({} as never)
+    await navigation
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+    expect(contentValue(w)).toBe('B')
+  })
+
+  it('有未保存修改时 beforeunload 阻止默认行为，无修改时不阻止', async () => {
+    const w = await mountNewEditor()
+    const cleanEvent = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(cleanEvent)
+    expect(cleanEvent.defaultPrevented).toBe(false)
+
+    await contentTextarea(w).setValue('未保存')
+    const dirtyEvent = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(dirtyEvent)
+    expect(dirtyEvent.defaultPrevented).toBe(true)
   })
 })
