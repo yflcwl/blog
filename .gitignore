@@ -10,3 +10,5 @@ blog-api/src/main/resources/application.yml
 blog-api/src/main/resources/application-dev.yml
 blog-api/src/main/resources/application-prod.yml
 /bolg-md/
+/docs/
+/AGENTS.md
