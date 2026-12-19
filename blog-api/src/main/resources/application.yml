@@ -40,6 +40,13 @@ blog:
     about: ""
     tagline: ""
     intro: ""
+  # 内容分发配置：站点对外根地址（不含末尾 /）和构建后的 index.html 模板位置。
+  distribution:
+    base-url: ${BLOG_SITE_BASE_URL:}
+    template: ${BLOG_WEB_INDEX_TEMPLATE:file:../blog-web/dist/index.html}
+  # 阅读统计使用的站点时区。
+  stats:
+    time-zone: ${BLOG_STATS_TIME_ZONE:Asia/Shanghai}
   # 图片存储配置。默认使用 OSS，凭证通过环境变量提供，本机开发可在 application-dev.yml 覆盖。
   storage:
     type: oss

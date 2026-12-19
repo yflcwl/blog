@@ -34,8 +34,14 @@ services:
       BLOG_OSS_ACCESS_KEY_SECRET: ${BLOG_OSS_ACCESS_KEY_SECRET}
       BLOG_OSS_PUBLIC_BASE_URL: ${BLOG_OSS_PUBLIC_BASE_URL}
       BLOG_OSS_PREFIX: ${BLOG_OSS_PREFIX:-blog}
+      # ===== 内容分发（站点对外根地址必须填写，如 https://blog.example.com）=====
+      BLOG_SITE_BASE_URL: ${BLOG_SITE_BASE_URL}
+      BLOG_WEB_INDEX_TEMPLATE: /app/web-template/index.html
+      BLOG_STATS_TIME_ZONE: ${BLOG_STATS_TIME_ZONE:-Asia/Shanghai}
     volumes:
       - blog-uploads:/app/uploads
+      # 构建后的前端 index.html 模板（含带哈希资源路径），供 RSS/分享页注入元数据
+      - ./blog-web/dist:/app/web-template:ro
     networks:
       - blog-net
       - 1panel-network

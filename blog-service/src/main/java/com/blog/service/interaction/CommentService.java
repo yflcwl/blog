@@ -45,6 +45,7 @@ public class CommentService {
         comment.setUserId(userId);
         comment.setContent(content);
         comment.setCreatedAt(LocalDateTime.now());
+        comment.setVisible(true);
         commentMapper.insert(comment);
         return toItem(comment, nicknameOf(userId));
     }
@@ -54,6 +55,7 @@ public class CommentService {
         Long id = requirePublicPost(postId);
         List<Comment> comments = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getPostId, id)
+                .eq(Comment::getVisible, true)
                 .orderByAsc(Comment::getCreatedAt));
         if (comments.isEmpty()) {
             return List.of();

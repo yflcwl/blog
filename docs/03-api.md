@@ -277,3 +277,65 @@ curl -s -X PUT http://localhost:8080/api/admin/series/专栏编号 \
 - `GET /api/admin/series/{id}` 返回 `{ "id", "name", "slug", "intro", "visible", "sortOrder", "postIds": [...], "chapters": [{ "id", "title", "slug", "state", "readable" }] }`。`chapters` 与 `postIds` 均按章节顺序排列；`state` 为 `UNPUBLISHED`、`PUBLISHED`、`PUBLISHED_WITH_CHANGES`、`DELETED`（逻辑删除）或 `MISSING`（文章记录不存在）；失效章节 `readable` 为 `false`，标题规则与后台文章列表一致。
 - `POST /api/admin/series` 返回 `{ "id": "…" }`，省略 `visible` 时默认隐藏；创建后 `slug` 固定不可修改。`PUT /api/admin/series/{id}` 返回 `data: null`；`postIds` 为 `null` 时保留现有章节，传入数组时按数组顺序整体替换。`visible=true` 时至少需要一章已发布可读文章；空隐藏专栏允许保存。新加入不存在或已逻辑删除文章、重复章节 ID、非法 slug 或重复 slug 会被拒绝；历史已关联但后来失效的文章允许保留或移出。
 - 校验错误：`name`、`slug` 去首尾空白后必填，`name` 最长 100 字，`slug` 最长 120 字且仅允许小写字母、数字和单连字符分段，`intro` 最长 500 字；参数错误返回 400/1000，重复 `slug` 返回 409/4000（`专栏地址名已存在`），专栏不存在返回 404/3000（`专栏不存在`）。
+
+## 9. 评论可见性与后台管理
+
+- 公开展示：`GET /api/posts/{id}/comments` 仍先校验文章公开性，并且只返回 `visible = true` 的评论；发表评论默认 `visible=true`。历史评论升级后默认可见，隐藏评论不删除记录。
+- 后台接口均需管理员令牌（读者令牌 403、未登录 401）：
+
+```bash
+# 分页查询评论；postId、visible 均可选
+curl -s "http://localhost:8080/api/admin/comments?page=1&size=10&postId=文章编号&visible=false" -H "Authorization: Bearer $TOKEN"
+
+# 按目标状态隐藏或恢复评论
+curl -s -X PUT http://localhost:8080/api/admin/comments/评论编号/visibility \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"visible":false}'
+```
+
+- `GET /api/admin/comments` 返回 `PageResult`，按 `created_at DESC, id DESC` 排序，先过滤再分页。每项字段：`{ "id", "postId", "postTitle", "postSlug", "nickname", "content", "createdAt", "visible", "postReadable" }`。`postReadable` 仅当关联文章已发布且未逻辑删除时为 `true`，此时才返回 `postSlug`；文章失效时 `postReadable=false`、`postSlug=null`，避免生成失效链接。`postId` 非数字或 `visible` 非布尔返回 400/1000。
+- `PUT /api/admin/comments/{id}/visibility` 接收 `{"visible":true|false}`，重复请求结果一致，成功 `data:null`；评论不存在或编号非法返回 404/3000（`评论不存在`），`visible` 缺失返回 400/1000。恢复评论不会让失效文章重新可读。
+
+## 10. 阅读统计与后台看板
+
+```bash
+# 文章正文成功展示且页面可见后上报；visitorId 为随机浏览器标识
+curl -s -X POST http://localhost:8080/api/posts/文章编号/views \
+  -H "Content-Type: application/json" -d '{"visitorId":"随机浏览器标识"}'
+
+# 后台阅读看板（管理员令牌）
+curl -s http://localhost:8080/api/admin/dashboard -H "Authorization: Bearer $TOKEN"
+```
+
+- `POST /api/posts/{id}/views` 无需登录；`visitorId` 仅作为匿名统计标识，格式为 16～64 位字母、数字、下划线或连字符（非法返回 400/1000）；文章不存在、未发布或已逻辑删除返回 404/3000。返回 `data: {"counted":true|false}`。
+- 同一文章 + 同一 `visitorId` 距上次成功计数不足 30 分钟不重复计数，恰好 30 分钟可再计；被忽略请求不延长窗口。统计日期按 `blog.stats.time-zone`（默认 `Asia/Shanghai`）计算；去重与日汇总同事务，不记录 IP、账号或令牌。
+- `GET /api/admin/dashboard` 返回：
+
+```json
+{
+  "startDate": "2026-12-13",
+  "todayCount": 2,
+  "sevenDayCount": 6,
+  "days": [
+    { "date": "2026-12-13", "count": 0, "collected": true }
+  ],
+  "topPosts": [
+    { "id": "…", "slug": "…", "title": "…", "count": 3 }
+  ]
+}
+```
+
+- `startDate` 为日汇总最早有数据的日期（无数据时为站点时区今日）；`days` 固定为含今日的连续 7 个自然日，无数据补 0，`collected = date >= startDate`（统计启用前日期为未采集）。今日/近七日合计包含已删除文章的历史次数；`topPosts` 只统计近 7 日且当前仍公开的前 5 篇文章，按次数降序、文章 ID 升序。接口响应带 `Cache-Control: no-store`。
+
+## 11. RSS、站点地图与分享页
+
+后端分发端点（供 Nginx/Vite 将根路径映射到这些地址）：
+
+| 对外路径 | 后端端点 | Content-Type |
+|---|---|---|
+| `GET /rss.xml` | `GET /api/distribution/rss.xml` | `application/rss+xml;charset=UTF-8` |
+| `GET /sitemap.xml` | `GET /api/distribution/sitemap.xml` | `application/xml;charset=UTF-8` |
+| `GET /robots.txt` | `GET /api/distribution/robots.txt` | `text/plain;charset=UTF-8` |
+| `GET /posts/{slug}` | `GET /api/distribution/posts/{slug}` | `text/html;charset=UTF-8` |
+
+- 站点根地址来自配置 `blog.distribution.base-url`（环境变量 `BLOG_SITE_BASE_URL`），不会读取请求 Host；未配置时以上端点返回 503。`/rss.xml` 输出 RSS 2.0，最近 20 篇公开文章按发布时间倒序，包含标题、摘要、绝对链接、稳定 GUID 与发布时间；`/sitemap.xml` 输出标准 `urlset`，包含 `/`、`/archive`、`/tags`、`/series`、`/about` 及全部公开文章规范链接，排除登录、后台、查询参数、草稿和已删除文章；`/robots.txt` 返回纯文本并引用站点地图。
+- 文章分享页读取构建后的 `index.html` 模板（配置 `blog.distribution.template`，Compose 默认为 `/app/web-template/index.html`），保留 Vue 挂载节点与带哈希资源，注入唯一 `title`、`description`、`canonical`、`og:title`、`og:description`、`og:url`；只读发布版本，不存在/未发布/已删除返回 404，标题摘要按 HTML 上下文转义，canonical/og:url 为 `{baseUrl}/posts/{slug}` 并忽略查询参数。站内 SPA 切换时更新或清理上述元数据，避免残留上一篇文章信息。

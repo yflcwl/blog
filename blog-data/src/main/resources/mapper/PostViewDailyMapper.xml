@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.data.mapper.PostViewDailyMapper">
+
+    <insert id="upsertIncrement">
+        INSERT INTO post_view_daily (view_date, post_id, view_count)
+        VALUES (#{viewDate}, #{postId}, 1)
+        ON DUPLICATE KEY UPDATE view_count = view_count + 1
+    </insert>
+
+    <select id="selectEarliestDate" resultType="java.time.LocalDate">
+        SELECT MIN(view_date) FROM post_view_daily
+    </select>
+
+    <select id="selectBetween" resultType="com.blog.data.entity.PostViewDaily">
+        SELECT view_date, post_id, view_count
+        FROM post_view_daily
+        WHERE view_date BETWEEN #{startDate} AND #{endDate}
+    </select>
+
+    <!-- 只统计当前仍公开（已发布且未逻辑删除）的文章，但日汇总历史行本身不清理 -->
+    <select id="selectTopPosts" resultType="com.blog.data.mapper.PostViewDailyMapper$TopPostRow">
+        SELECT p.id AS id, p.slug AS slug, p.title AS title, SUM(d.view_count) AS count
+        FROM post_view_daily d
+        JOIN post p ON p.id = d.post_id
+        WHERE d.view_date BETWEEN #{startDate} AND #{endDate}
+          AND p.published_at IS NOT NULL
+          AND p.deleted = 0
+        GROUP BY p.id, p.slug, p.title
+        ORDER BY SUM(d.view_count) DESC, p.id ASC
+        LIMIT #{limit}
+    </select>
+</mapper>

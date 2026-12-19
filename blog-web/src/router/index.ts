@@ -12,6 +12,8 @@ import AdminPostEditorView from '../pages/admin/PostEditorView.vue'
 import AdminPostsView from '../pages/admin/AdminPostsView.vue'
 import AdminSeriesView from '../pages/admin/AdminSeriesView.vue'
 import AdminTagsView from '../pages/admin/AdminTagsView.vue'
+import AdminCommentsView from '../pages/admin/AdminCommentsView.vue'
+import AdminDashboardView from '../pages/admin/AdminDashboardView.vue'
 import NotFoundView from '../pages/NotFoundView.vue'
 import { isNavName } from './navState'
 import { lastListRoute } from '../stores/navigation'
@@ -48,6 +50,8 @@ const routes = [
   },
   { path: '/admin/tags', name: 'admin-tags', component: AdminTagsView, meta: { title: '标签', admin: true } },
   { path: '/admin/series', name: 'admin-series', component: AdminSeriesView, meta: { title: '专栏', admin: true } },
+  { path: '/admin/comments', name: 'admin-comments', component: AdminCommentsView, meta: { title: '评论', admin: true } },
+  { path: '/admin/dashboard', name: 'admin-dashboard', component: AdminDashboardView, meta: { title: '阅读看板', admin: true } },
   {
     path: '/admin/posts/:id/edit',
     name: 'admin-post-edit',

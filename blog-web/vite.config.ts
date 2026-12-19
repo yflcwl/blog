@@ -9,6 +9,18 @@ export default defineConfig({
     // 开发时前端由 Vite 提供，接口请求转发给本机的后端
     proxy: {
       '/api': 'http://localhost:8172',
+      '/rss.xml': {
+        target: 'http://localhost:8172',
+        rewrite: () => '/api/distribution/rss.xml',
+      },
+      '/sitemap.xml': {
+        target: 'http://localhost:8172',
+        rewrite: () => '/api/distribution/sitemap.xml',
+      },
+      '/robots.txt': {
+        target: 'http://localhost:8172',
+        rewrite: () => '/api/distribution/robots.txt',
+      },
     },
   },
   test: {

@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router'
 import AdminLayout from './layouts/AdminLayout.vue'
 import BlogLayout from './layouts/BlogLayout.vue'
 import { useSiteStore } from './stores/site'
+import { clearArticleMeta } from './utils/pageMeta'
 import { pageTitle } from './utils/pageTitle'
 
 const route = useRoute()
@@ -20,6 +21,7 @@ watch(
   () => {
     if (route.name !== 'post') {
       document.title = pageTitle(route.meta.title, site.site.name) || 'Blog'
+      clearArticleMeta()
     }
   },
   { immediate: true },

@@ -9,9 +9,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPost } from '../api/posts'
+import { recordPostView } from '../api/views'
 import LoadState from '../components/LoadState.vue'
 import PostArticle from '../components/PostArticle.vue'
 import { useFetch } from '../composables/useFetch'
@@ -19,6 +20,7 @@ import { listReturnTarget } from '../router/navState'
 import { queryString } from '../router/query'
 import { lastListRoute } from '../stores/navigation'
 import { useSiteStore } from '../stores/site'
+import { clearArticleMeta, setArticleMeta } from '../utils/pageMeta'
 import { pageTitle } from '../utils/pageTitle'
 
 const route = useRoute()
@@ -40,6 +42,48 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  post,
+  (current) => {
+    if (current) {
+      setArticleMeta(current)
+    } else {
+      clearArticleMeta()
+    }
+  },
+  { immediate: true },
+)
+
+let reportedViewPostId: string | null = null
+
+function reportVisiblePostView() {
+  const id = post.value?.id
+  if (!id || document.visibilityState !== 'visible' || reportedViewPostId === id) {
+    return
+  }
+  reportedViewPostId = id
+  void recordPostView(id)
+}
+
+watch(
+  () => post.value?.id,
+  () => {
+    reportedViewPostId = null
+    reportVisiblePostView()
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', reportVisiblePostView)
+  reportVisiblePostView()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', reportVisiblePostView)
+  clearArticleMeta()
+})
 
 function returnToList() {
   const target = listReturnTarget(window.history.state?.back, lastListRoute.value)

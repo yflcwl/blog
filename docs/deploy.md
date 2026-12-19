@@ -91,6 +91,7 @@ BLOG_OSS_ACCESS_KEY_ID=your-access-key-id
 BLOG_OSS_ACCESS_KEY_SECRET=your-access-key-secret
 BLOG_OSS_PUBLIC_BASE_URL=https://your-bucket-name.oss-cn-hangzhou.aliyuncs.com
 BLOG_OSS_PREFIX=blog
+BLOG_SITE_BASE_URL=https://your-domain.com
 ```
 
 其他变量也可以按同样方式提供。变量说明：
@@ -108,8 +109,11 @@ BLOG_OSS_PREFIX=blog
 | `BLOG_OSS_ACCESS_KEY_SECRET` | RAM 子账号 AccessKey Secret（必填，只放服务器环境变量） | 你的 AccessKey Secret |
 | `BLOG_OSS_PUBLIC_BASE_URL` | 浏览器访问图片的前缀，不能用 `/` 结尾；可用 Bucket 域名、自定义域名或 CDN 域名 | `https://my-blog-images.oss-cn-hangzhou.aliyuncs.com` |
 | `BLOG_OSS_PREFIX` | object key 公共前缀，可选，默认 `blog` | `blog` |
+| `BLOG_SITE_BASE_URL` | 站点对外根地址，用于 RSS、站点地图、robots 和文章分享链接；不能以 `/` 结尾，不能依赖请求 Host | `https://your-domain.com` |
+| `BLOG_WEB_INDEX_TEMPLATE` | 构建后的 `index.html` 模板位置，可选；Compose 中默认挂载为 `/app/web-template/index.html` | `/app/web-template/index.html` |
+| `BLOG_STATS_TIME_ZONE` | 阅读统计使用的站点时区，可选，默认 `Asia/Shanghai` | `Asia/Shanghai` |
 
-> **重要**：`BLOG_JWT_SECRET` 必须换成你自己的随机长字符串，不要用开发环境的值。
+> **重要**：`BLOG_JWT_SECRET` 必须换成你自己的随机长字符串，不要用开发环境的值。`BLOG_SITE_BASE_URL` 未配置时分发接口和分享页会返回 503；本地联调可用环境变量临时设置。`blog-web/dist` 会同时挂载给后端读取 `index.html` 分享模板，因此更新前端构建产物后需要同时让后端读取同版模板（重启/重建容器）。
 
 ### OSS 准备
 
@@ -159,9 +163,13 @@ docker compose down               # 停止并移除容器
 ```bash
 # 在服务器上
 curl http://localhost:8172/api/tags
+curl -i http://localhost:8172/rss.xml
+curl -i http://localhost:8172/sitemap.xml
+curl -i http://localhost:8172/robots.txt
+curl -s http://localhost:8172/posts/文章地址名 | head
 ```
 
-应返回 JSON（可能是空数组或标签列表），而不是 404/502。
+应返回 JSON（可能是空数组或标签列表），而不是 404/502；`/rss.xml` 与 `/sitemap.xml` 返回可解析 XML，`/robots.txt` 返回纯文本并包含 `Sitemap:`，文章路径的原始 HTML 含标题、摘要和分享元数据。若分发路径返回 503，检查 `BLOG_SITE_BASE_URL` 是否配置。
 
 ### 常见问题
 

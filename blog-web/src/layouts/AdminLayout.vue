@@ -43,6 +43,28 @@
             >
               专栏
             </RouterLink>
+            <RouterLink
+              to="/admin/comments"
+              class="action action-sm"
+              :class="
+                isActive('admin-comments')
+                  ? 'action-primary'
+                  : 'action-quiet'
+              "
+            >
+              评论
+            </RouterLink>
+            <RouterLink
+              to="/admin/dashboard"
+              class="action action-sm"
+              :class="
+                isActive('admin-dashboard')
+                  ? 'action-primary'
+                  : 'action-quiet'
+              "
+            >
+              看板
+            </RouterLink>
           </nav>
         </div>
 
