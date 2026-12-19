@@ -23,39 +23,45 @@
     </div>
 
     <div class="max-h-[56vh] overflow-y-auto mt-3 space-y-1">
-      <div v-if="failed" class="py-10 text-center text-sm text-inkMuted">搜索失败，请稍后再试</div>
-      <div v-else-if="results.length === 0" class="py-10 text-center text-sm text-inkMuted">没有找到相关文章</div>
-      <button
-        v-for="post in results"
-        :key="post.id"
-        type="button"
-        data-search-result
-        class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-glacierPrimary/8 focus-visible:bg-glacierPrimary/8 active:bg-glacierPrimary/12 transition-colors cursor-pointer group flex items-center justify-between gap-3"
-        @click="select(post)"
-      >
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span
-              class="text-sm font-bold text-inkHeading group-hover:text-glacierPrimary transition-colors truncate"
-              v-html="highlight(post.title)"
-            ></span>
-            <span class="font-mono text-[11px] text-inkMuted shrink-0">{{ formatDate(post.publishedAt) }}</span>
-          </div>
-          <p class="text-xs text-inkMuted line-clamp-1" v-html="highlight(post.excerpt)"></p>
-        </div>
-        <span
-          class="text-base text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-focus-visible:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
-          aria-hidden="true"
+      <div v-if="loading" class="py-10 text-center text-sm text-inkMuted">搜索中…</div>
+      <div v-else-if="failed" class="py-10 text-center text-sm text-inkMuted">
+        搜索失败，请稍后再试
+        <button type="button" class="ml-2 text-glacierPrimary underline underline-offset-2" @click="retry">重试</button>
+      </div>
+      <div v-else-if="status === 'success' && results.length === 0" class="py-10 text-center text-sm text-inkMuted">没有找到相关文章</div>
+      <template v-if="status === 'success'">
+        <button
+          v-for="post in results"
+          :key="post.id"
+          type="button"
+          data-search-result
+          class="w-full text-left px-3.5 py-3 rounded-xl hover:bg-glacierPrimary/8 focus-visible:bg-glacierPrimary/8 active:bg-glacierPrimary/12 transition-colors cursor-pointer group flex items-center justify-between gap-3"
+          @click="select(post)"
         >
-          →
-        </span>
-      </button>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span
+                class="text-sm font-bold text-inkHeading group-hover:text-glacierPrimary transition-colors truncate"
+                v-html="highlight(post.title)"
+              ></span>
+              <span class="font-mono text-[11px] text-inkMuted shrink-0">{{ formatDate(post.publishedAt) }}</span>
+            </div>
+            <p class="text-xs text-inkMuted line-clamp-1" v-html="highlight(post.excerpt)"></p>
+          </div>
+          <span
+            class="text-base text-glacierPrimary opacity-0 -translate-x-1 group-hover:opacity-100 group-focus-visible:opacity-100 group-hover:translate-x-0 transition-all shrink-0"
+            aria-hidden="true"
+          >
+            →
+          </span>
+        </button>
+      </template>
     </div>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { getPosts, type PostSummary } from '../api/posts'
 import { searchPosts } from '../api/search'
@@ -72,36 +78,68 @@ const emit = defineEmits<{
 
 const { isOpen, close } = useSearchModal()
 
+type SearchStatus = 'idle' | 'loading' | 'success' | 'error'
+
 const inputElement = ref<{ focus: () => void } | null>(null)
 const keyword = ref('')
 const results = ref<PostSummary[]>([])
-const failed = ref(false)
+const status = ref<SearchStatus>('idle')
+const loading = computed(() => status.value === 'loading')
+const failed = computed(() => status.value === 'error')
 let searchTimer: number | undefined
-// 请求序号：响应返回时如果关键词已经变了，这次的结果就丢弃
+// 请求序号：输入变化、关闭弹窗或卸载时递增，旧响应返回时直接丢弃
 let request = 0
+
+function cancelPendingSearch() {
+  if (searchTimer !== undefined) {
+    window.clearTimeout(searchTimer)
+    searchTimer = undefined
+  }
+}
+
+/** 使在途请求和待执行的防抖搜索全部失效。 */
+function invalidateSearch() {
+  request += 1
+  cancelPendingSearch()
+}
 
 /** 按当前的关键词请求。没有关键词时列出最新的文章，和原型打开弹窗时的显示一致。 */
 async function runSearch() {
+  cancelPendingSearch()
   const current = ++request
   const text = keyword.value.trim()
+  results.value = []
+  status.value = 'loading'
   try {
     const found = text ? await searchPosts(text) : (await getPosts({ page: 1 })).list
     if (current === request) {
       results.value = found
-      failed.value = false
+      status.value = 'success'
     }
   } catch {
     if (current === request) {
-      failed.value = true
+      results.value = []
+      status.value = 'error'
     }
   }
 }
 
 function onInput() {
-  window.clearTimeout(searchTimer)
+  invalidateSearch()
+  results.value = []
+  if (!keyword.value.trim()) {
+    status.value = 'idle'
+    return
+  }
+  status.value = 'loading'
   searchTimer = window.setTimeout(() => {
+    searchTimer = undefined
     void runSearch()
   }, SEARCH_DELAY_MS)
+}
+
+function retry() {
+  void runSearch()
 }
 
 function highlight(text: string) {
@@ -114,9 +152,10 @@ function select(post: PostSummary) {
 }
 
 function onClosed() {
+  invalidateSearch()
   keyword.value = ''
   results.value = []
-  failed.value = false
+  status.value = 'idle'
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -128,22 +167,28 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-// 打开时清空上次的输入，把光标放进输入框，并列出最新的文章
+// 打开时清空上次的输入，把光标放进输入框，并列出最新的文章；关闭时立即让旧请求失效
 watch(isOpen, async (open) => {
-  if (!open) return
-  window.clearTimeout(searchTimer)
+  if (!open) {
+    invalidateSearch()
+    return
+  }
+  invalidateSearch()
   keyword.value = ''
+  results.value = []
+  status.value = 'loading'
   await nextTick()
+  if (!isOpen.value) return
   inputElement.value?.focus()
   await runSearch()
-})
+}, { flush: 'sync' })
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
-  window.clearTimeout(searchTimer)
+  invalidateSearch()
 })
 </script>
 

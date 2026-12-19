@@ -49,30 +49,35 @@
         </button>
       </div>
 
-      <LoadState v-if="!list.data.value && list.error.value" state="failed" @retry="list.reload()" />
+      <LoadState v-if="listError" state="failed" @retry="loadList()" />
+      <div v-else-if="listLoading" class="space-y-8 py-8" role="status" aria-label="正在加载文章">
+        <el-skeleton v-for="n in 2" :key="n" :rows="3" animated />
+      </div>
       <LoadState
-        v-else-if="list.data.value && list.data.value.total === 0"
+        v-else-if="listData && listData.total === 0"
         state="empty"
         empty-text="这个标签下还没有文章"
       />
       <div v-else class="border-t border-slate-200">
-        <PostCard v-for="post in list.data.value?.list" :key="post.id" :post="post" />
+        <PostCard v-for="post in listData?.list ?? []" :key="post.id" :post="post" />
       </div>
       <Pagination
-        v-if="list.data.value"
-        :page="list.data.value.page"
-        :total="list.data.value.total"
-        :size="list.data.value.size"
+        v-if="listData"
+        :page="listData.page"
+        :total="listData.total"
+        :size="listData.size"
       />
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getPosts } from '../api/posts'
+import { getPosts, type PostSummary } from '../api/posts'
+import { ApiError } from '../api/http'
 import { getTags } from '../api/taxonomy'
+import type { PageResult } from '../api/types'
 import OrbitArt from '../components/hero/OrbitArt.vue'
 import LoadState from '../components/LoadState.vue'
 import Pagination from '../components/Pagination.vue'
@@ -88,10 +93,56 @@ const tag = computed(() => queryString(route.query.tag))
 const page = computed(() => pageNumber(route.query.page))
 
 const tags = useFetch(() => 0, getTags)
-const list = useFetch(
-  () => [tag.value, page.value],
-  () => getPosts({ page: page.value, tag: tag.value || undefined }),
-)
+
+/** 标签和页码组成列表请求条件；状态按条件隔离，避免旧条件的响应覆盖或残留。 */
+const listKey = computed(() => `${tag.value}\u0000${page.value}`)
+const listResult = shallowRef<{ key: string; data: PageResult<PostSummary> } | null>(null)
+const listFailure = shallowRef<{ key: string; error: ApiError } | null>(null)
+let listRequest = 0
+let disposed = false
+
+const listData = computed(() => {
+  const result = listResult.value
+  return result?.key === listKey.value ? result.data : null
+})
+const listError = computed(() => {
+  const failure = listFailure.value
+  return failure?.key === listKey.value ? failure.error : null
+})
+const listLoading = computed(() => !listData.value && !listError.value)
+
+async function loadList() {
+  const current = ++listRequest
+  const key = listKey.value
+  const requestTag = tag.value
+  const requestPage = page.value
+  listResult.value = null
+  listFailure.value = null
+  try {
+    const data = await getPosts({ page: requestPage, tag: requestTag || undefined })
+    if (!disposed && current === listRequest) {
+      listResult.value = { key, data }
+    }
+  } catch (cause) {
+    if (!disposed && current === listRequest) {
+      listFailure.value = {
+        key,
+        error: cause instanceof ApiError
+          ? cause
+          : new ApiError(-1, cause instanceof Error ? cause.message : '请求失败', 0),
+      }
+    }
+  }
+}
+
+watch([tag, page], () => {
+  void loadList()
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  disposed = true
+  listRequest++
+})
 
 function selectTag(name: string) {
   void router.push({ query: { tag: name === tag.value ? undefined : name } })

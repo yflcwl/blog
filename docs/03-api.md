@@ -39,11 +39,16 @@ curl -s -X POST http://localhost:8080/api/admin/posts/上一步返回的编号/p
 
 保存工作副本后、发布之前，读者访问不到这篇文章。`featured` 为 `true` 时发布后置顶。
 
+后台文章列表的 `state` 可选值为 `UNPUBLISHED`（未发布）、`PUBLISHED`（已发布且一致）和 `PUBLISHED_WITH_CHANGES`（已发布后修改）。不传或空白表示全部；其他值（含 `ALL`）返回 HTTP 400、业务错误码 1000。筛选先匹配全部文章再分页，返回的 `total` 是匹配条件的总数；状态判定覆盖标题、摘要、正文、置顶、有效地址名和无序标签（仅标签顺序不同不算修改）。
+
 ## 3. 查看
 
 ```bash
 # 后台文章列表，每项的 state 是 UNPUBLISHED、PUBLISHED 或 PUBLISHED_WITH_CHANGES
 curl -s "http://localhost:8080/api/admin/posts?page=1&size=10" -H "Authorization: Bearer $TOKEN"
+
+# 按状态先筛选再分页（可选 state；按“全部”查询时不传该参数）
+curl -s "http://localhost:8080/api/admin/posts?page=1&size=10&state=UNPUBLISHED" -H "Authorization: Bearer $TOKEN"
 
 # 读取工作副本
 curl -s http://localhost:8080/api/admin/posts/文章编号/draft -H "Authorization: Bearer $TOKEN"
@@ -63,11 +68,14 @@ curl -s http://localhost:8080/api/posts/文章编号/comments
 
 ```bash
 curl -s -X POST http://localhost:8080/api/posts/文章编号/like -H "Authorization: Bearer $READER_TOKEN"
+curl -s http://localhost:8080/api/posts/文章编号/like -H "Authorization: Bearer $READER_TOKEN"
 curl -s -X POST http://localhost:8080/api/posts/文章编号/comments \
   -H "Authorization: Bearer $READER_TOKEN" -H "Content-Type: application/json" -d '{"content":"评论内容"}'
 ```
 
-评论列表和发表评论返回的评论对象中，作者字段是 `nickname`（用户当前昵称；修改昵称后历史评论也按新昵称返回）。
+- `GET /api/posts/{id}/like` 只读当前读者对文章的点赞状态，需要读者令牌（未登录 401/2000，管理员令牌 403/2003），返回示例 `{"liked":true,"likes":3}`；`POST /api/posts/{id}/like` 仍为切换语义。文章不存在、未发布或已逻辑删除时两个接口都返回 404/3000（“文章不存在”）；个人响应带 `Cache-Control: private, no-store` 和 `Vary: Authorization`，禁止共享缓存。
+- `GET /api/posts/{id}/comments` 查询前会校验文章公开性：不存在、未发布或已逻辑删除都返回 404/3000（“文章不存在”），历史评论记录保留不清理；正常文章按 `createdAt` 从旧到新返回。发表评论同样校验文章公开性。评论对象作者字段是 `nickname`（用户当前昵称；修改昵称后历史评论也按新昵称返回）。
+- `GET /api/search?q=关键词` 匹配已发布未删除文章的标题、摘要、已发布正文 `content_md` 或标签名；草稿表和未发布修改不参与匹配，不返回正文内容；空白或超过 50 字的关键词返回空列表，最多返回 20 条，按发布时间倒序。
 
 读者登录与注册（验证码通过邮件发送）：
 

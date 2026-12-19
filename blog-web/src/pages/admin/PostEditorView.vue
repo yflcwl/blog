@@ -14,7 +14,18 @@
         <span v-if="currentId" class="font-mono text-xs text-inkMuted">#{{ currentId }}</span>
       </div>
       <div class="flex items-center gap-2">
-        <span v-if="saving" class="text-xs text-inkMuted">保存中…</span>
+        <span v-if="saving || autoSaving" class="text-xs text-inkMuted">保存中…</span>
+        <template v-if="autoSaveFailed">
+          <span class="text-xs text-red-500" data-auto-save-failed>自动保存失败</span>
+          <el-button
+            size="small"
+            data-auto-save-retry
+            :disabled="saving || uploadingImages || autoSaving"
+            @click="retryAutoSave"
+          >
+            重试
+          </el-button>
+        </template>
         <el-button :disabled="saving || uploadingImages" @click="save">保存草稿</el-button>
         <el-button type="primary" :disabled="saving || uploadingImages || !draft.data.value" @click="publish">发布</el-button>
       </div>
@@ -180,6 +191,17 @@ const selectedTags = ref<string[]>([])
 
 const saving = ref(false)
 
+const AUTO_SAVE_DELAY = 2000
+const autoSaving = ref(false)
+const autoSaveEnabled = ref(false)
+const autoSaveFailed = ref(false)
+let autoSavePaused = false
+let autoSaveTimer: number | null = null
+let autoSavePromise: Promise<void> | null = null
+let disposed = false
+let abandoned = false
+let publishFlowActive = false
+
 interface LeaveDecision {
   allow: boolean
   syncNewPostRouteId?: string
@@ -223,12 +245,14 @@ const form = reactive({
 
 // 工作副本加载后填入表单，并记录作为“干净”的基准
 const savedSnapshot = ref('')
+const currentSnapshot = computed(() => snapshot())
 /** 是否修改过但还没保存。用于离开时的提示。 */
-const dirty = computed(() => draft.data.value !== null && snapshot() !== savedSnapshot.value)
+const dirty = computed(() => draft.data.value !== null && currentSnapshot.value !== savedSnapshot.value)
 watch(
   () => draft.data.value,
   (loaded) => {
     if (!loaded) return
+    cancelAutoSaveTimer()
     form.title = loaded.title
     form.slug = loaded.slug
     form.excerpt = loaded.excerpt
@@ -236,6 +260,9 @@ watch(
     selectedTags.value = splitTagNames(loaded.tags)
     form.featured = loaded.featured
     savedSnapshot.value = snapshot()
+    autoSaveFailed.value = false
+    autoSavePaused = false
+    if (!isNewRoute && initialPostId) autoSaveEnabled.value = true
   },
   { immediate: true },
 )
@@ -265,6 +292,93 @@ function captureSubmission(): { request: DraftRequest; snapshot: string } {
   }
 }
 
+function cancelAutoSaveTimer() {
+  if (autoSaveTimer !== null) {
+    window.clearTimeout(autoSaveTimer)
+    autoSaveTimer = null
+  }
+}
+
+function canAutoSaveNow(): boolean {
+  return (
+    !disposed &&
+    !abandoned &&
+    autoSaveEnabled.value &&
+    !autoSavePaused &&
+    !uploadingImages.value &&
+    !saving.value &&
+    !autoSaving.value &&
+    pendingLeave === null &&
+    !publishFlowActive &&
+    currentId.value !== null &&
+    dirty.value
+  )
+}
+
+function scheduleAutoSaveIfNeeded() {
+  cancelAutoSaveTimer()
+  if (!canAutoSaveNow()) return
+  autoSaveTimer = window.setTimeout(() => {
+    autoSaveTimer = null
+    void startAutoSave()
+  }, AUTO_SAVE_DELAY)
+}
+
+async function startAutoSave(): Promise<void> {
+  if (!canAutoSaveNow()) return
+  cancelAutoSaveTimer()
+  const submission = captureSubmission()
+  if (submission.snapshot === savedSnapshot.value) return
+  autoSaving.value = true
+  const task = (async () => {
+    try {
+      await saveDraftRequest(submission.request)
+      if (disposed || abandoned) return
+      savedSnapshot.value = submission.snapshot
+      autoSaveFailed.value = false
+      autoSavePaused = false
+    } catch (e) {
+      if (disposed || abandoned) return
+      autoSaveFailed.value = true
+      autoSavePaused = true
+    } finally {
+      autoSaving.value = false
+    }
+  })()
+  autoSavePromise = task
+  void task.finally(() => {
+    if (autoSavePromise === task) autoSavePromise = null
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
+  })
+  await task
+}
+
+function retryAutoSave() {
+  if (disposed || abandoned) return
+  if (saving.value || uploadingImages.value || autoSaving.value) return
+  if (pendingLeave !== null || publishFlowActive) return
+  if (!autoSaveEnabled.value || !dirty.value) {
+    autoSaveFailed.value = false
+    autoSavePaused = false
+    return
+  }
+  cancelAutoSaveTimer()
+  autoSavePaused = false
+  void startAutoSave()
+}
+
+watch(currentSnapshot, () => {
+  if (disposed) return
+  cancelAutoSaveTimer()
+  if (draft.data.value === null) return
+  autoSavePaused = false
+  if (!dirty.value) {
+    autoSaveFailed.value = false
+    return
+  }
+  scheduleAutoSaveIfNeeded()
+})
+
 async function saveDraftRequest(request: DraftRequest): Promise<string> {
   let id = currentId.value
   let created = false
@@ -287,7 +401,7 @@ async function saveDraftRequest(request: DraftRequest): Promise<string> {
 }
 
 async function syncNewPostRoute(id: string): Promise<void> {
-  if (route.name !== 'admin-post-new') return
+  if (disposed || route.name !== 'admin-post-new') return
   allowInternalReplace = true
   try {
     await router.replace({ name: 'admin-post-edit', params: { id } })
@@ -296,19 +410,45 @@ async function syncNewPostRoute(id: string): Promise<void> {
   }
 }
 
+async function waitForAutoSave(): Promise<void> {
+  const pending = autoSavePromise
+  if (pending) await pending.catch(() => {})
+}
+
 async function save() {
   if (saving.value || uploadingImages.value) return
-  const submission = captureSubmission()
+  cancelAutoSaveTimer()
   saving.value = true
   try {
+    const hadPendingAuto = autoSavePromise !== null
+    await waitForAutoSave()
+    if (disposed) return
+    const submission = captureSubmission()
+    if (hadPendingAuto && submission.snapshot === savedSnapshot.value && currentId.value) {
+      autoSaveFailed.value = false
+      autoSavePaused = false
+      await syncNewPostRoute(currentId.value)
+      if (disposed) return
+      ElMessage.success('已保存草稿')
+      return
+    }
     const id = await saveDraftRequest(submission.request)
+    if (disposed) return
     savedSnapshot.value = submission.snapshot
+    autoSaveEnabled.value = true
+    autoSaveFailed.value = false
+    autoSavePaused = false
     await syncNewPostRoute(id)
+    if (disposed) return
     ElMessage.success('已保存草稿')
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    if (!disposed) {
+      autoSavePaused = true
+      ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    }
   } finally {
     saving.value = false
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
   }
 }
 
@@ -322,16 +462,26 @@ function confirmLeave(): Promise<LeaveDecision> {
   if (saving.value || uploadingImages.value) {
     return Promise.resolve({ allow: false })
   }
-  if (!dirty.value) {
+  const pendingAuto = autoSaving.value || autoSavePromise !== null
+  if (!dirty.value && !pendingAuto) {
     return Promise.resolve({ allow: true })
   }
-  const flow = runLeaveFlow()
+  cancelAutoSaveTimer()
+  const flow = dirty.value ? runLeaveFlow() : runAutoSettleLeaveFlow()
   pendingLeave = flow
   const clear = () => {
     if (pendingLeave === flow) pendingLeave = null
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
   }
   void flow.then(clear, clear)
   return flow
+}
+
+async function runAutoSettleLeaveFlow(): Promise<LeaveDecision> {
+  await waitForAutoSave()
+  if (disposed) return { allow: false }
+  if (!dirty.value) return { allow: true }
+  return await runLeaveFlow()
 }
 
 async function runLeaveFlow(): Promise<LeaveDecision> {
@@ -343,32 +493,54 @@ async function runLeaveFlow(): Promise<LeaveDecision> {
       type: 'warning',
     })
   } catch (e) {
-    return { allow: e === 'cancel' }
+    if (e === 'cancel') {
+      cancelAutoSaveTimer()
+      abandoned = true
+      return { allow: true }
+    }
+    return { allow: false }
   }
   if (saving.value || uploadingImages.value) return { allow: false }
-  const submission = captureSubmission()
+  cancelAutoSaveTimer()
   saving.value = true
   try {
-    const id = await saveDraftRequest(submission.request)
-    savedSnapshot.value = submission.snapshot
+    await waitForAutoSave()
+    if (disposed) return { allow: false }
+    const submission = captureSubmission()
+    let id: string
+    if (submission.snapshot === savedSnapshot.value) {
+      if (!currentId.value) return { allow: true }
+      id = currentId.value
+    } else {
+      id = await saveDraftRequest(submission.request)
+      if (disposed) return { allow: false }
+      savedSnapshot.value = submission.snapshot
+      autoSaveEnabled.value = true
+      autoSaveFailed.value = false
+      autoSavePaused = false
+    }
     if (snapshot() !== submission.snapshot) {
       ElMessage.warning('保存期间有新输入尚未保存')
       return { allow: false, syncNewPostRouteId: id }
     }
     return { allow: true }
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    if (!disposed) {
+      autoSavePaused = true
+      ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    }
     return { allow: false }
   } finally {
     saving.value = false
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
   }
 }
 
 function scheduleNewPostRouteSync(id: string) {
-  if (syncNewPostRouteTimer !== null) return
+  if (disposed || syncNewPostRouteTimer !== null) return
   syncNewPostRouteTimer = window.setTimeout(() => {
     syncNewPostRouteTimer = null
-    void syncNewPostRoute(id)
+    if (!disposed) void syncNewPostRoute(id)
   }, 0)
 }
 
@@ -403,6 +575,8 @@ const unregisterLeaveGuard = registerLeaveGuard(async () => {
 
 async function publish() {
   if (saving.value || uploadingImages.value) return
+  cancelAutoSaveTimer()
+  publishFlowActive = true
   try {
     await ElMessageBox.confirm('确定发布这篇文章吗？', '发布确认', {
       confirmButtonText: '发布',
@@ -410,19 +584,41 @@ async function publish() {
       type: 'warning',
     })
   } catch {
+    publishFlowActive = false
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
     return
   }
-  if (saving.value || uploadingImages.value) return
-  const submission = captureSubmission()
+  if (saving.value || uploadingImages.value) {
+    publishFlowActive = false
+    return
+  }
+  cancelAutoSaveTimer()
   saving.value = true
   let savedId: string | null = null
+  let saveCompleted = false
   try {
-    const id = await saveDraftRequest(submission.request)
+    const hadPendingAuto = autoSavePromise !== null
+    await waitForAutoSave()
+    if (disposed) return
+    const submission = captureSubmission()
+    let id: string
+    if (hadPendingAuto && submission.snapshot === savedSnapshot.value && currentId.value) {
+      id = currentId.value
+    } else {
+      id = await saveDraftRequest(submission.request)
+      if (disposed) return
+      savedSnapshot.value = submission.snapshot
+      autoSaveEnabled.value = true
+      autoSaveFailed.value = false
+      autoSavePaused = false
+    }
+    saveCompleted = true
     savedId = id
-    savedSnapshot.value = submission.snapshot
     await publishPost(id)
+    if (disposed) return
     if (snapshot() !== submission.snapshot) {
       await syncNewPostRoute(id).catch(() => {})
+      if (disposed) return
       ElMessage.warning('已发布，但发布期间有新输入尚未保存')
       return
     }
@@ -430,12 +626,17 @@ async function publish() {
     saving.value = false
     await router.push({ name: 'admin-posts' })
   } catch (e) {
-    if (savedId) {
+    if (!saveCompleted) autoSavePaused = true
+    if (savedId && !disposed) {
       await syncNewPostRoute(savedId).catch(() => {})
     }
-    ElMessage.error(e instanceof Error ? e.message : '发布失败')
+    if (!disposed) {
+      ElMessage.error(e instanceof Error ? e.message : '发布失败')
+    }
   } finally {
     saving.value = false
+    publishFlowActive = false
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
   }
 }
 
@@ -539,6 +740,7 @@ function imageAlt(file: File): string {
 
 async function uploadAndInsertImages(images: File[]) {
   if (uploadingImages.value) return
+  cancelAutoSaveTimer()
   uploadingImages.value = true
   try {
     let { start, end } = currentSelection()
@@ -565,6 +767,7 @@ async function uploadAndInsertImages(images: File[]) {
     }
   } finally {
     uploadingImages.value = false
+    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
   }
 }
 
@@ -639,6 +842,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
+  cancelAutoSaveTimer()
+  if (syncNewPostRouteTimer !== null) {
+    window.clearTimeout(syncNewPostRouteTimer)
+    syncNewPostRouteTimer = null
+  }
   window.removeEventListener('beforeunload', onBeforeUnload)
   unbindTextareaSelectionTracking()
   unregisterLeaveGuard()

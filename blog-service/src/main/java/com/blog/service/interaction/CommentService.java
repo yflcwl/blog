@@ -39,13 +39,7 @@ public class CommentService {
     /** 发表一条评论。文章未发布或不存在时报不存在。 */
     @Transactional
     public CommentItem add(String postId, Long userId, String content) {
-        Long id = Ids.parse(postId);
-        boolean exists = postMapper.selectCount(new LambdaQueryWrapper<Post>()
-                .eq(Post::getId, id)
-                .isNotNull(Post::getPublishedAt)) > 0;
-        if (!exists) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "文章不存在");
-        }
+        Long id = requirePublicPost(postId);
         Comment comment = new Comment();
         comment.setPostId(id);
         comment.setUserId(userId);
@@ -55,9 +49,9 @@ public class CommentService {
         return toItem(comment, nicknameOf(userId));
     }
 
-    /** 一篇文章的全部评论，按时间从旧到新。批量查询评论作者，避免 N+1。 */
+    /** 一篇文章的全部评论，按时间从旧到新。文章不存在、未发布或已删除时报不存在。 */
     public List<CommentItem> list(String postId) {
-        Long id = Ids.parse(postId);
+        Long id = requirePublicPost(postId);
         List<Comment> comments = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getPostId, id)
                 .orderByAsc(Comment::getCreatedAt));
@@ -73,6 +67,18 @@ public class CommentService {
         return comments.stream()
                 .map(c -> toItem(c, nicknames.getOrDefault(c.getUserId(), FALLBACK_NICKNAME)))
                 .toList();
+    }
+
+    /** 文章已发布且未逻辑删除时才对外可见；查询与发表共用同一判断。 */
+    private Long requirePublicPost(String postId) {
+        Long id = Ids.parse(postId);
+        boolean exists = postMapper.selectCount(new LambdaQueryWrapper<Post>()
+                .eq(Post::getId, id)
+                .isNotNull(Post::getPublishedAt)) > 0;
+        if (!exists) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
+        return id;
     }
 
     private String nicknameOf(Long userId) {

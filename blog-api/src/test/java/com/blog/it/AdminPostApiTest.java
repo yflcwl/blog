@@ -7,10 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -222,6 +226,199 @@ class AdminPostApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.total").value(0));
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM post_draft", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM post_like", Integer.class)).isZero();
+    }
+
+    @Test
+    void unpublishedDraftOnSecondPageIsFoundByStateFilter() throws Exception {
+        String draft = createPost();
+        setUpdatedAt(draft, LocalDateTime.of(2020, 1, 1, 0, 0));
+        String published = createPost();
+        saveDraft(published, draft("已发布", "second-page", "正文", ""));
+        publish(published);
+        setUpdatedAt(published, LocalDateTime.of(2021, 1, 1, 0, 0));
+
+        // 无筛选时唯一的草稿排在第二页
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=2&size=1", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(draft));
+
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=1&size=10&state=UNPUBLISHED", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(draft));
+    }
+
+    @Test
+    void stateFilterTracksTagOnlyChangesAndRestores() throws Exception {
+        String id = createPost();
+        saveDraft(id, draft("标签文章", "", "正文", "Java, Spring"));
+        publish(id);
+        // 空地址名发布后使用文章编号，工作副本仍为空，应视为已发布且一致
+        expectStateFilter("PUBLISHED", 1, id);
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 0);
+
+        // 只重排标签不算修改
+        saveDraft(id, draft("标签文章", "", "正文", "Spring, Java"));
+        expectStateFilter("PUBLISHED", 1, id);
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 0);
+
+        // 只改标签，进入有未发布的修改
+        saveDraft(id, draft("标签文章", "", "正文", "Java, Redis"));
+        expectStateFilter("PUBLISHED", 0);
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 1, id);
+
+        // 还原后回到已发布
+        saveDraft(id, draft("标签文章", "", "正文", "Spring, Java"));
+        expectStateFilter("PUBLISHED", 1, id);
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 0);
+    }
+
+    @Test
+    void stateFilterReturnsZeroTotalWhenNothingMatches() throws Exception {
+        createPost();
+
+        expectStateFilter("PUBLISHED", 0);
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 0);
+    }
+
+    @Test
+    void stateFilterPaginatesLastPageAndOutOfRangeWithAccurateTotal() throws Exception {
+        List<String> changed = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            String id = createPost();
+            saveDraft(id, draft("已发布" + i, "changed-" + i, "第一版" + i, ""));
+            publish(id);
+            saveDraft(id, draft("已发布" + i, "changed-" + i, "第二版" + i, ""));
+            changed.add(id);
+        }
+        List<String> clean = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            String id = createPost();
+            saveDraft(id, draft("已发布" + i, "clean-" + i, "正文" + i, ""));
+            publish(id);
+            clean.add(id);
+        }
+        setUpdatedAt(changed.get(0), LocalDateTime.of(2024, 3, 1, 0, 0));
+        setUpdatedAt(changed.get(1), LocalDateTime.of(2024, 2, 1, 0, 0));
+        setUpdatedAt(changed.get(2), LocalDateTime.of(2024, 1, 1, 0, 0));
+        setUpdatedAt(clean.get(0), LocalDateTime.of(2024, 1, 2, 0, 0));
+        setUpdatedAt(clean.get(1), LocalDateTime.of(2024, 1, 3, 0, 0));
+
+        expectStateFilter("PUBLISHED", 2, clean.get(1), clean.get(0));
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 3, changed.get(0), changed.get(1), changed.get(2));
+
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=1&size=2&state=PUBLISHED_WITH_CHANGES", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.list.length()").value(2))
+                .andExpect(jsonPath("$.data.list[0].id").value(changed.get(0)))
+                .andExpect(jsonPath("$.data.list[1].id").value(changed.get(1)));
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=2&size=2&state=PUBLISHED_WITH_CHANGES", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(changed.get(2)));
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=3&size=2&state=PUBLISHED_WITH_CHANGES", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.list").isEmpty());
+    }
+
+    @Test
+    void stateFilterValidatesStateAndKeepsLegacyListCalls() throws Exception {
+        createPost();
+        String published = createPost();
+        saveDraft(published, draft("已发布", "legacy-state", "正文", ""));
+        publish(published);
+
+        for (String path : List.of(
+                "/api/admin/posts",
+                "/api/admin/posts?page=1&size=10",
+                "/api/admin/posts?page=1&size=10&state=")) {
+            adminRequest(HttpMethod.GET, path, null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(2));
+        }
+        mockMvc.perform(get("/api/admin/posts")
+                        .param("page", "1")
+                        .param("size", "10")
+                        .param("state", " ")
+                        .header("Authorization", "Bearer " + adminToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
+
+        for (String state : List.of("PUBLISHD", "published", "UNKNOWN")) {
+            adminRequest(HttpMethod.GET, "/api/admin/posts?state=" + state, null)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1000));
+        }
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=0&size=10&state=UNPUBLISHED", null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1000));
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=1&size=101&state=UNPUBLISHED", null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(1000));
+    }
+
+    @Test
+    void stateFilterSortsByUpdatedAtThenIdStably() throws Exception {
+        String older = createPost();
+        String sameTimeA = createPost();
+        String sameTimeB = createPost();
+        LocalDateTime sameTime = LocalDateTime.of(2022, 1, 1, 0, 0);
+        setUpdatedAt(older, sameTime.minusDays(1));
+        setUpdatedAt(sameTimeA, sameTime);
+        setUpdatedAt(sameTimeB, sameTime);
+
+        List<String> expectedUnpublished = new ArrayList<>(List.of(sameTimeA, sameTimeB));
+        expectedUnpublished.sort(Comparator.comparingLong((String value) -> Long.parseLong(value)).reversed());
+        expectedUnpublished.add(older);
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=1&size=10&state=UNPUBLISHED", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[*].id").value(expectedUnpublished));
+
+        String changedA = createPost();
+        String changedB = createPost();
+        for (String id : List.of(changedA, changedB)) {
+            String slug = "sort-" + id;
+            saveDraft(id, draft("排序", slug, "第一版", ""));
+            publish(id);
+            saveDraft(id, draft("排序", slug, "第二版", ""));
+            setUpdatedAt(id, LocalDateTime.of(2023, 1, 1, 0, 0));
+        }
+        List<String> expectedChanged = new ArrayList<>(List.of(changedA, changedB));
+        expectedChanged.sort(Comparator.comparingLong((String value) -> Long.parseLong(value)).reversed());
+        adminRequest(HttpMethod.GET, "/api/admin/posts?page=1&size=10&state=PUBLISHED_WITH_CHANGES", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.list[*].id").value(expectedChanged));
+    }
+
+    private void expectStateFilter(String state, long total, String... ids) throws Exception {
+        ResultActions actions = adminRequest(HttpMethod.GET,
+                "/api/admin/posts?page=1&size=10&state=" + state, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(total));
+        if (ids.length == 0) {
+            actions.andExpect(jsonPath("$.data.list").isEmpty());
+            return;
+        }
+        actions.andExpect(jsonPath("$.data.list.length()").value(ids.length));
+        for (int i = 0; i < ids.length; i++) {
+            actions.andExpect(jsonPath("$.data.list[" + i + "].id").value(ids[i]));
+        }
+    }
+
+    private void setUpdatedAt(String id, LocalDateTime updatedAt) {
+        jdbcTemplate.update("UPDATE post SET updated_at = ? WHERE id = ?", updatedAt, Long.valueOf(id));
+    }
+
+    private void publish(String id) throws Exception {
+        adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null)
+                .andExpect(status().isOk());
     }
 
     private String createPost() throws Exception {

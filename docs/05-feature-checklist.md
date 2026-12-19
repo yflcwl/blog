@@ -26,21 +26,21 @@
 
 | 编号 | 现象及检查方法 | 定位 | 验收 |
 | --- | --- | --- | --- |
-| 03 [ ] | 已复现。从文章进入登录页，切到注册，地址中的 `redirect` 被清除。直接访问 `/register` 再切登录也需检查刷新状态 | `pages/AuthView.vue` 的 `switchMode`、`submitLogin` | 切换和刷新后表单与地址一致，注册后登录仍能返回原文章，保留原查询参数 |
-| 04 [ ] | 代码检查。读者令牌过期后，点赞或评论失败，导航仍可能显示已登录 | `api/http.ts`、`stores/reader.ts`、`composables/useLike.ts`、`components/CommentSection.vue` | 读者身份失效时提示重新登录，保留返回位置和评论草稿。管理员会话不受影响，普通网络失败不退出 |
-| 05 [ ] | 代码检查。点赞标记只读浏览器里的 `blog.likedPostIds`，同一浏览器换账号或跨设备查看时可能显示错误 | `composables/useLike.ts`、`stores/reader.ts`、`PostDetail.java`、`LikeService.java` | A 点赞后切到 B 不显示 A 的标记，A 从其他设备登录仍能看到自己的状态。计数与服务端一致 |
-| 06 [ ] | 代码检查。后台先分页再在当前页筛选。把唯一一篇草稿放在第 2 页，从第 1 页点“未发布” | `pages/admin/AdminPostsView.vue`、`api/admin.ts`、`PostAdminService.list` | 先按状态筛选再分页，切换筛选回到第 1 页，总数与列表一致，覆盖“有未发布的修改” |
-| 07 [ ] | 代码检查。文章删除时没有同步处理评论，评论列表查询仅按文章编号取数据 | `PostAdminService.delete`、`CommentService.list`、`CommentApiTest.java` | 用测试数据验证已删除、未发布或不存在的文章均不返回评论内容。正常文章评论不受影响，无需清理历史数据 |
-| 08 [ ] | 代码检查。评论请求失败被当成空列表，加载时也会出现“还没有评论” | `components/CommentSection.vue` | 区分加载、空列表、失败和成功。失败可重试，不丢输入，不重复显示已发表的评论 |
-| 09 [ ] | 代码检查。标签页切换标签或翻页失败后可能继续显示上一次结果，造成标签与文章不一致 | `pages/TagsView.vue`、`composables/useFetch.ts` | 从 A 切到 B 并让 B 请求失败，显示 B 的重试入口。重试成功仅显示 B 的结果，快速切换时旧响应不会覆盖新结果 |
+| 03 [x] | 已复现。从文章进入登录页，切到注册，地址中的 `redirect` 被清除。直接访问 `/register` 再切登录也需检查刷新状态 | `pages/AuthView.vue` 的 `switchMode`、`submitLogin` | 切换和刷新后表单与地址一致，注册后登录仍能返回原文章，保留原查询参数 |
+| 04 [x] | 代码检查。读者令牌过期后，点赞或评论失败，导航仍可能显示已登录 | `api/http.ts`、`stores/reader.ts`、`composables/useLike.ts`、`components/CommentSection.vue` | 读者身份失效时提示重新登录，保留返回位置和评论草稿。管理员会话不受影响，普通网络失败不退出 |
+| 05 [x] | 代码检查。点赞标记只读浏览器里的 `blog.likedPostIds`，同一浏览器换账号或跨设备查看时可能显示错误 | `composables/useLike.ts`、`stores/reader.ts`、`PostDetail.java`、`LikeService.java` | A 点赞后切到 B 不显示 A 的标记，A 从其他设备登录仍能看到自己的状态。计数与服务端一致 |
+| 06 [x] | 代码检查。后台先分页再在当前页筛选。把唯一一篇草稿放在第 2 页，从第 1 页点“未发布” | `pages/admin/AdminPostsView.vue`、`api/admin.ts`、`PostAdminService.list` | 先按状态筛选再分页，切换筛选回到第 1 页，总数与列表一致，覆盖“有未发布的修改” |
+| 07 [x] | 代码检查。文章删除时没有同步处理评论，评论列表查询仅按文章编号取数据 | `PostAdminService.delete`、`CommentService.list`、`CommentApiTest.java` | 用测试数据验证已删除、未发布或不存在的文章均不返回评论内容。正常文章评论不受影响，无需清理历史数据 |
+| 08 [x] | 代码检查。评论请求失败被当成空列表，加载时也会出现“还没有评论” | `components/CommentSection.vue` | 区分加载、空列表、失败和成功。失败可重试，不丢输入，不重复显示已发表的评论 |
+| 09 [x] | 代码检查。标签页切换标签或翻页失败后可能继续显示上一次结果，造成标签与文章不一致 | `pages/TagsView.vue`、`composables/useFetch.ts` | 从 A 切到 B 并让 B 请求失败，显示 B 的重试入口。重试成功仅显示 B 的结果，快速切换时旧响应不会覆盖新结果 |
 
 ## P2 · 原计划中尚未完成的能力
 
 | 编号 | 当前范围与定位 | 建议验收 |
 | --- | --- | --- |
-| 10 [ ] 草稿自动保存 | 当前支持手动保存、返回时保存和发布前保存。见 `PostEditorView.vue` 及设计文档第 7.7 节 | 先完成 01、02。对已有草稿停止输入后保存，失败可重试。新建文章首次创建时机沿用现有约定，空白页不创建记录 |
+| 10 [x] 草稿自动保存 | 当前支持手动保存、返回时保存和发布前保存。见 `PostEditorView.vue` 及设计文档第 7.7 节 | 先完成 01、02。对已有草稿停止输入后保存，失败可重试。新建文章首次创建时机沿用现有约定，空白页不创建记录 |
 | 11 [ ] 评论审核与删除 | 已有公开查询和登录发表。见 `CommentController.java`、`CommentService.java` 和计划阶段 16 | 后台可审核和删除，公开列表按审核结果展示，普通读者不能执行管理操作。确定既有评论默认状态后再实现 |
-| 12 [ ] 正文搜索 | `PostMapper.xml` 的 `searchPublished` 只匹配标题、摘要和标签。见 `SearchService.java` 和计划阶段 15 | 搜索仅在正文出现的词也能找到已发布文章。草稿、已删除文章及未发布修改不可见，原有搜索仍可用 |
+| 12 [x] 正文搜索 | `PostMapper.xml` 的 `searchPublished` 只匹配标题、摘要和标签。见 `SearchService.java` 和计划阶段 15 | 搜索仅在正文出现的词也能找到已发布文章。草稿、已删除文章及未发布修改不可见，原有搜索仍可用 |
 | 13 [ ] 访问统计 | 当前公开文章含点赞数，后台未展示阅读次数。见 `PostQueryService.java`、`AdminPostItem.java` 和计划阶段 14 | 明确重复访问计数规则。有效阅读按约定计数，后台能看到对应文章次数，列表请求和不存在的文章不计数 |
 | 14 [ ] RSS、站点地图和分享信息 | 见计划阶段 12、`blog-web/index.html`、`App.vue` 和 `pages/PostView.vue` | RSS 和站点地图只包含公开内容，特殊字符正确转义，robots 文件可访问。不执行 JavaScript 时也能读取文章标题和摘要 |
 | 15 [ ] 自动质量检查 | 计划阶段 13。已有 Vitest、类型检查和 Maven 测试，仓库未见对应的持续集成流水线 | 按实际托管平台配置自动检查，提交后反馈前后端测试及构建结果。格式检查先限定范围，避免全仓格式改动 |
@@ -48,5 +48,5 @@
 ## P3 · 体验改进建议
 
 - [ ] **16 首页终端的数据一致性。** `components/hero/HeroGlassTerminal.vue` 中个人介绍与阅读进度写死，`latest` 直接取置顶优先的首页前三篇，`random` 仅从已加载的文章中选择。建议让介绍跟随站点配置，明确随机范围，最新文章按实际发布时间选择。用超过一页且包含旧置顶文章的数据验收。
-- [ ] **17 搜索反馈。** `components/SearchModal.vue` 在请求尚未完成时可能显示空结果，搜索失败后旧结果仍可点击。验收时延迟响应、快速修改关键词、模拟失败再重试，确认空状态只在成功返回零条时出现。
-- [ ] **18 批量复制代码。** `composables/useCodeBlocks.ts` 中多个代码块共享一个恢复计时器。连续点击两处“复制”，确认每个按钮都能独立恢复，卸载时清除计时器。
+- [x] **17 搜索反馈。** `components/SearchModal.vue` 在请求尚未完成时可能显示空结果，搜索失败后旧结果仍可点击。验收时延迟响应、快速修改关键词、模拟失败再重试，确认空状态只在成功返回零条时出现。
+- [x] **18 批量复制代码。** `composables/useCodeBlocks.ts` 中多个代码块共享一个恢复计时器。连续点击两处“复制”，确认每个按钮都能独立恢复，卸载时清除计时器。

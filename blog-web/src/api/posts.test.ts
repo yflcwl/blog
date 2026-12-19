@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addComment, getComments, getPost, getPosts, toggleLike } from './posts'
+import { addComment, getComments, getLikeStatus, getPost, getPosts, toggleLike } from './posts'
+import { setRequestHeaders } from './http'
 
 function respondWith(data: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 0, message: 'ok', data })))
@@ -13,6 +14,7 @@ function requestedUrl(fetchMock: ReturnType<typeof vi.fn>) {
 describe('文章接口', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    setRequestHeaders({})
   })
 
   it('没有筛选条件时只带页码和每页条数', async () => {
@@ -39,6 +41,22 @@ describe('文章接口', () => {
 
     await expect(getPost('first-post')).resolves.toEqual({ slug: 'first-post' })
     expect(requestedUrl(fetchMock)).toBe('/api/posts/first-post')
+  })
+
+  it('读取点赞状态使用 GET 请求且只带读者令牌，不混入管理员请求头', async () => {
+    const fetchMock = respondWith({ liked: true, likes: 3 })
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer admin-token' })
+
+    await expect(getLikeStatus('p1', 'reader-token')).resolves.toEqual({ liked: true, likes: 3 })
+
+    expect(requestedUrl(fetchMock)).toBe('/api/posts/p1/like')
+    const init = fetchMock.mock.calls[0][1] as RequestInit
+    expect(init.method).toBe('GET')
+    expect(init.body).toBeUndefined()
+    const headers = init.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer reader-token')
+    expect(Object.keys(headers)).toEqual(['Authorization'])
   })
 
   it('点赞时在请求头带上读者令牌', async () => {

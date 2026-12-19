@@ -31,13 +31,13 @@
     </el-result>
 
     <el-empty
-      v-else-if="posts.data.value && filtered.length === 0"
+      v-else-if="posts.data.value && posts.data.value.list.length === 0"
       description="还没有文章"
     />
 
     <ul v-else-if="posts.data.value" class="space-y-3 p-0">
       <li
-        v-for="item in filtered"
+        v-for="item in posts.data.value.list"
         :key="item.id"
         class="glass-card rounded-2xl px-5 py-4 flex items-center justify-between gap-4"
       >
@@ -83,8 +83,10 @@ import { Plus, Upload } from '@element-plus/icons-vue'
 import { deletePost, listPosts, type AdminPostItem, type PostState } from '../../api/admin'
 import MarkdownImportDialog from '../../components/admin/MarkdownImportDialog.vue'
 import { useFetch } from '../../composables/useFetch'
-import { pageNumber } from '../../router/query'
+import { pageNumber, queryString } from '../../router/query'
 import { formatDateTime } from '../../utils/formatDate'
+
+type PostFilter = PostState | 'ALL'
 
 const size = 10
 const route = useRoute()
@@ -92,17 +94,29 @@ const router = useRouter()
 
 const page = computed(() => pageNumber(route.query.page))
 
-const filter = ref<PostState | 'ALL'>('ALL')
+function stateFilter(value: unknown): PostFilter {
+  const state = queryString(value)
+  return state === 'UNPUBLISHED' || state === 'PUBLISHED' || state === 'PUBLISHED_WITH_CHANGES'
+    ? state
+    : 'ALL'
+}
+
+const filter = computed<PostFilter>({
+  get: () => stateFilter(route.query.state),
+  set: (next) => {
+    void router.push({
+      query: {
+        ...route.query,
+        state: next === 'ALL' ? undefined : next,
+        page: undefined,
+      },
+    })
+  },
+})
 const importOpen = ref(false)
 
-const posts = useFetch(page, () => listPosts(page.value, size))
-
-// 状态筛选在浏览器里做：个人博客文章量不大，无需再改后端接口
-const filtered = computed(() => {
-  const list = posts.data.value?.list ?? []
-  if (filter.value === 'ALL') return list
-  return list.filter((item) => item.state === filter.value)
-})
+const listTrigger = computed(() => `${page.value}:${filter.value}`)
+const posts = useFetch(listTrigger, () => listPosts(page.value, size, filter.value))
 
 function stateLabel(state: PostState): string {
   if (state === 'UNPUBLISHED') return '未发布'

@@ -138,20 +138,79 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, User } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { register, sendRegisterCode } from '../api/register'
 import { useReaderStore } from '../stores/reader'
 
+const APP_ORIGIN = 'http://app.local'
+const AUTH_LOOP_PATHS = ['/login', '/register', '/admin/login']
+
+/** 登录页只接受站内应用路径，拒绝外部地址、协议相对地址和认证页循环。 */
+function sanitizeRedirect(raw: unknown): string {
+  if (
+    typeof raw !== 'string' ||
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    raw.includes('\\') ||
+    /[\u0000-\u001f\u007f]/.test(raw)
+  ) {
+    return '/'
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(raw, APP_ORIGIN)
+  } catch {
+    return '/'
+  }
+  if (parsed.origin !== APP_ORIGIN) {
+    return '/'
+  }
+  let decodedPath: string
+  try {
+    decodedPath = decodeURIComponent(parsed.pathname)
+  } catch {
+    return '/'
+  }
+  if (
+    !decodedPath.startsWith('/') ||
+    decodedPath.startsWith('//') ||
+    decodedPath.includes('\\')
+  ) {
+    return '/'
+  }
+  const normalizedPath = decodedPath.toLowerCase().replace(/\/+$/, '') || '/'
+  if (
+    AUTH_LOOP_PATHS.some(
+      (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
+    )
+  ) {
+    return '/'
+  }
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`
+}
+
 const reader = useReaderStore()
 const route = useRoute()
 const router = useRouter()
 
-const mode = ref<'login' | 'register'>(
-  route.query.mode === 'register' || route.name === 'register' ? 'register' : 'login',
-)
+function modeFromRoute(): 'login' | 'register' {
+  if (
+    route.name === 'register' ||
+    route.path === '/register' ||
+    route.path.startsWith('/register/')
+  ) {
+    return 'register'
+  }
+  if (route.name === 'login' || route.path === '/login' || route.path.startsWith('/login/')) {
+    return route.query.mode === 'register' ? 'register' : 'login'
+  }
+  return route.query.mode === 'register' ? 'register' : 'login'
+}
+
+const mode = ref<'login' | 'register'>(modeFromRoute())
 
 const loginForm = reactive({ account: '', password: '' })
 const registerForm = reactive({ username: '', nickname: '', email: '', code: '', password: '' })
@@ -164,21 +223,41 @@ const notice = ref('')
 const countdown = ref(0)
 let timer: ReturnType<typeof setInterval> | null = null
 
-function switchMode(next: 'login' | 'register') {
+async function replaceModeRoute(next: 'login' | 'register') {
+  const query = { ...route.query }
+  delete query.mode
+  await router.replace({
+    path: next === 'register' ? '/register' : '/login',
+    query,
+    hash: route.hash,
+  })
+}
+
+async function switchMode(next: 'login' | 'register') {
   mode.value = next
   error.value = ''
   notice.value = ''
-  // 同步到地址栏，方便刷新和分享
-  if (next === 'register') {
-    router.replace({ query: { mode: 'register' } })
-  } else {
-    router.replace({ query: {} })
-  }
+  // 同步路由路径和地址栏，保留 redirect 等其他查询参数与 hash
+  await replaceModeRoute(next)
 }
 
 function onTabChange(name: unknown) {
-  switchMode(name === 'register' ? 'register' : 'login')
+  void switchMode(name === 'register' ? 'register' : 'login')
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    mode.value = modeFromRoute()
+  },
+)
+
+onMounted(() => {
+  // 兼容旧链接中的 mode 查询参数，统一改为 /login 或 /register
+  if (typeof route.query.mode === 'string' && route.query.mode !== '') {
+    void replaceModeRoute(mode.value)
+  }
+})
 
 function startCountdown() {
   countdown.value = 60
@@ -225,7 +304,7 @@ async function submitLogin() {
   submitting.value = true
   try {
     await reader.login(loginForm.account, loginForm.password)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    const redirect = sanitizeRedirect(route.query.redirect)
     await router.replace(redirect)
   } catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败'
@@ -256,7 +335,7 @@ async function submitRegister() {
     loginForm.account = registerForm.username
     registerForm.code = ''
     registerForm.password = ''
-    switchMode('login')
+    await switchMode('login')
     ElMessage.success('注册成功，请登录')
   } catch (e) {
     error.value = e instanceof Error ? e.message : '注册失败'

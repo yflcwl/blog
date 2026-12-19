@@ -1,4 +1,4 @@
-import { http } from './http'
+import { http, request } from './http'
 import type { PageResult } from './types'
 
 /** 文章列表中的一项。编号是字符串，因为雪花编号超出了 JavaScript 能精确表示的整数范围。 */
@@ -65,6 +65,13 @@ export interface CommentItem {
 export function toggleLike(postId: string, token: string) {
   return http.post<LikeResult>(`/api/posts/${postId}/like`, undefined, {
     Authorization: `Bearer ${token}`,
+  })
+}
+
+/** 读取当前读者对一篇文章的点赞状态。需要登录。 */
+export function getLikeStatus(postId: string, token: string) {
+  return request<LikeResult>('/api/posts/' + postId + '/like', 'GET', undefined, {
+    Authorization: 'Bearer ' + token,
   })
 }
 

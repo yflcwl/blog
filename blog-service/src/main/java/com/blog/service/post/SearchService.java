@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/** 搜索：匹配已发布文章的标题、摘要和标签名。 */
+/** 搜索：匹配已发布文章的标题、摘要、正文和标签名。 */
 @Service
 public class SearchService {
 

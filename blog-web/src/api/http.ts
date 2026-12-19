@@ -28,11 +28,27 @@ const NO_CODE = -1
 /** 后台管理请求收到 401 未登录响应时的回调，由管理员登录状态设置。 */
 let onAdminUnauthorized: (() => void) | null = null
 
+/** 读者请求携带单次令牌收到 401 时的回调，参数是本次请求实际使用的令牌。 */
+let onReaderUnauthorized: ((token: string) => void) | null = null
+
+function bearerTokenFrom(headers?: Record<string, string>): string {
+  if (!headers) {
+    return ''
+  }
+  const key = Object.keys(headers).find((name) => name.toLowerCase() === 'authorization')
+  if (!key) {
+    return ''
+  }
+  const match = /^Bearer\s+(.+)$/i.exec(headers[key].trim())
+  return match ? match[1].trim() : ''
+}
+
 /**
  * 发送请求并返回 data。
  * 后端返回非 0 的 code、响应不是接口格式、网络不通，这三种情况都抛出 ApiError。
- * 仅对 /api/admin/ 前缀的请求自动附带管理员认证头并触发管理员 401 登出回调，
- * 避免公开接口多余鉴权，也避免读者端 401 误登出管理员。
+ * 仅对 /api/admin/ 前缀的请求自动附带管理员认证头并触发管理员 401 登出回调；
+ * 非后台请求只有携带单次读者 Bearer 令牌且收到 401 时才触发读者回调，
+ * 避免公开接口多余鉴权，也避免读者端、管理员端 401 互相影响。
  */
 export async function request<T>(
   path: string,
@@ -41,6 +57,7 @@ export async function request<T>(
   perRequestHeaders?: Record<string, string>,
 ): Promise<T> {
   const isAdminRequest = path.startsWith('/api/admin/')
+  const readerToken = isAdminRequest ? '' : bearerTokenFrom(perRequestHeaders)
   const headers: Record<string, string> = isAdminRequest
     ? { ...adminHeaders, ...perRequestHeaders }
     : { ...perRequestHeaders }
@@ -63,8 +80,12 @@ export async function request<T>(
   } catch {
     envelope = null
   }
-  if (response.status === 401 && isAdminRequest) {
-    onAdminUnauthorized?.()
+  if (response.status === 401) {
+    if (isAdminRequest) {
+      onAdminUnauthorized?.()
+    } else if (readerToken) {
+      onReaderUnauthorized?.(readerToken)
+    }
   }
   if (envelope && envelope.code === 0 && response.ok) {
     return envelope.data
@@ -89,4 +110,9 @@ export function setRequestHeaders(headers: Record<string, string>) {
 /** 设置后台请求收到未登录响应时的处理，例如清空管理员登录状态。 */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onAdminUnauthorized = handler
+}
+
+/** 设置读者请求收到未登录响应时的处理，回调参数是本次请求使用的读者令牌。 */
+export function setReaderUnauthorizedHandler(handler: ((token: string) => void) | null) {
+  onReaderUnauthorized = handler
 }

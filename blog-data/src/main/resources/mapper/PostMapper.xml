@@ -29,6 +29,7 @@
         WHERE <include refid="publishedCondition"/>
           AND (p.title LIKE CONCAT('%', #{keyword}, '%')
                OR p.excerpt LIKE CONCAT('%', #{keyword}, '%')
+               OR p.content_md LIKE CONCAT('%', #{keyword}, '%')
                OR EXISTS (
                    SELECT 1
                    FROM post_tag pt

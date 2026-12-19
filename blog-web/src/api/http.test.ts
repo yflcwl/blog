@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, http, setRequestHeaders, setUnauthorizedHandler } from './http'
+import {
+  ApiError,
+  http,
+  setReaderUnauthorizedHandler,
+  setRequestHeaders,
+  setUnauthorizedHandler,
+} from './http'
 
 function respondWith(status: number, body: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }))
@@ -10,6 +16,7 @@ describe('http 请求封装', () => {
     vi.unstubAllGlobals()
     setRequestHeaders({})
     setUnauthorizedHandler(null)
+    setReaderUnauthorizedHandler(null)
   })
 
   it('code 为 0 时返回 data', async () => {
@@ -105,5 +112,74 @@ describe('http 请求封装', () => {
     const headers = init.headers as Record<string, string>
     expect(headers.Authorization).toBe('Bearer reader-token')
     expect(headers['Content-Type']).toBe('application/json')
+  })
+
+  it('读者带令牌请求 401 只触发读者回调并携带本次令牌', async () => {
+    const fetchMock = respondWith(401, { code: 2000, message: '登录已过期', data: null })
+    const onAdminUnauthorized = vi.fn()
+    const onReaderUnauthorized = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer admin-token' })
+    setUnauthorizedHandler(onAdminUnauthorized)
+    setReaderUnauthorizedHandler(onReaderUnauthorized)
+
+    const error = await http
+      .post('/api/posts/p1/comments', { content: '你好' }, { Authorization: 'Bearer reader-token' })
+      .catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(401)
+    expect(onReaderUnauthorized).toHaveBeenCalledTimes(1)
+    expect(onReaderUnauthorized).toHaveBeenCalledWith('reader-token')
+    expect(onAdminUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('管理员请求 401 只触发管理员回调，不触发读者回调', async () => {
+    const fetchMock = respondWith(401, { code: 2001, message: '未登录', data: null })
+    const onAdminUnauthorized = vi.fn()
+    const onReaderUnauthorized = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer admin-token' })
+    setUnauthorizedHandler(onAdminUnauthorized)
+    setReaderUnauthorizedHandler(onReaderUnauthorized)
+
+    await http.get('/api/admin/posts').catch(() => {})
+
+    expect(onAdminUnauthorized).toHaveBeenCalledTimes(1)
+    expect(onReaderUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('读者请求 403 或网络失败不触发读者 401 回调', async () => {
+    const onReaderUnauthorized = vi.fn()
+    setReaderUnauthorizedHandler(onReaderUnauthorized)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 4030, message: '无权限', data: null }), { status: 403 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const forbidden = await http
+      .post('/api/posts/p1/comments', { content: 'x' }, { Authorization: 'Bearer reader-token' })
+      .catch((e: unknown) => e)
+    expect(forbidden).toBeInstanceOf(ApiError)
+    expect((forbidden as ApiError).status).toBe(403)
+
+    const offline = await http
+      .post('/api/posts/p1/comments', { content: 'x' }, { Authorization: 'Bearer reader-token' })
+      .catch((e: unknown) => e)
+    expect(offline).toBeInstanceOf(ApiError)
+    expect((offline as ApiError).status).toBe(0)
+
+    expect(onReaderUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('未携带读者令牌的 401 不触发读者回调', async () => {
+    vi.stubGlobal('fetch', respondWith(401, { code: 2000, message: '未登录', data: null }))
+    const onReaderUnauthorized = vi.fn()
+    setReaderUnauthorizedHandler(onReaderUnauthorized)
+
+    await http.post('/api/auth/login', { account: 'u', password: 'bad' }).catch(() => {})
+
+    expect(onReaderUnauthorized).not.toHaveBeenCalled()
   })
 })

@@ -46,8 +46,9 @@ export function createPost(title: string) {
   return http.post<IdResponse>('/api/admin/posts', { title })
 }
 
-export function listPosts(page: number, size: number) {
-  return http.get<PageResult<AdminPostItem>>(`/api/admin/posts?page=${page}&size=${size}`)
+export function listPosts(page: number, size: number, state?: PostState | 'ALL') {
+  const stateQuery = state && state !== 'ALL' ? `&state=${state}` : ''
+  return http.get<PageResult<AdminPostItem>>(`/api/admin/posts?page=${page}&size=${size}${stateQuery}`)
 }
 
 export function getDraft(postId: string) {

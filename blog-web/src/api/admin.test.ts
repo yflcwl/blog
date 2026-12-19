@@ -34,6 +34,22 @@ describe('后台文章接口', () => {
     expect(requested(fetchMock).path).toBe('/api/admin/posts?page=2&size=20')
   })
 
+  it('列表带上状态筛选', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respondWith({ list: [], page: 1, size: 10, total: 0 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listPosts(1, 10, 'PUBLISHED_WITH_CHANGES')
+    expect(requested(fetchMock).path).toBe('/api/admin/posts?page=1&size=10&state=PUBLISHED_WITH_CHANGES')
+  })
+
+  it('列表筛选为 ALL 时不发送 state 参数', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respondWith({ list: [], page: 1, size: 10, total: 0 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listPosts(2, 20, 'ALL')
+    expect(requested(fetchMock).path).toBe('/api/admin/posts?page=2&size=20')
+  })
+
   it('读取工作副本使用 GET', async () => {
     const draft = { postId: '1', title: '', slug: '', excerpt: '', contentMd: '', tags: '', featured: false, updatedAt: null }
     const fetchMock = vi.fn().mockResolvedValue(respondWith(draft))

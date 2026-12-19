@@ -70,16 +70,94 @@ public class PostAdminService {
         return String.valueOf(post.getId());
     }
 
+    private static final int STATE_FILTER_BATCH_SIZE = 50;
+
     /** 后台的文章列表，按最近修改时间倒序。未发布的文章显示工作副本中的标题。 */
     public PageResult<AdminPostItem> list(int page, int size) {
+        return list(page, size, null);
+    }
+
+    /** 后台的文章列表，可按状态先筛选再分页；state 为空表示不筛选。 */
+    public PageResult<AdminPostItem> list(int page, int size, PostState state) {
+        if (state == null) {
+            return listUnfiltered(page, size);
+        }
+        if (state == PostState.UNPUBLISHED) {
+            return listUnpublished(page, size);
+        }
+        return listPublishedByState(page, size, state);
+    }
+
+    private PageResult<AdminPostItem> listUnfiltered(int page, int size) {
         Page<Post> result = postMapper.selectPage(new Page<>(page, size),
-                new LambdaQueryWrapper<Post>()
-                        .select(Post::getId, Post::getSlug, Post::getTitle, Post::getExcerpt,
-                                Post::getContentMd, Post::getFeatured, Post::getPublishedAt, Post::getUpdatedAt)
-                        .orderByDesc(Post::getUpdatedAt));
-        List<Post> records = result.getRecords();
+                summaryQuery()
+                        .orderByDesc(Post::getUpdatedAt)
+                        .orderByDesc(Post::getId));
+        return new PageResult<>(toItems(result.getRecords()), page, size, result.getTotal());
+    }
+
+    private PageResult<AdminPostItem> listUnpublished(int page, int size) {
+        Page<Post> result = postMapper.selectPage(new Page<>(page, size),
+                summaryQuery()
+                        .isNull(Post::getPublishedAt)
+                        .orderByDesc(Post::getUpdatedAt)
+                        .orderByDesc(Post::getId));
+        return new PageResult<>(toItems(result.getRecords()), page, size, result.getTotal());
+    }
+
+    /**
+     * 已发布文章的状态筛选需要比较工作副本和发布内容，因此分批读取候选文章并批量加载草稿、标签。
+     * 只保留当前页的结果，同时扫描完所有候选以得到准确总数。
+     */
+    private PageResult<AdminPostItem> listPublishedByState(int page, int size, PostState state) {
+        long pageStart = (long) (page - 1) * size;
+        long pageEnd = pageStart + size;
+        long total = 0;
+        List<AdminPostItem> items = new ArrayList<>();
+        for (int batchNumber = 1; ; batchNumber++) {
+            Page<Post> batch = postMapper.selectPage(new Page<>(batchNumber, STATE_FILTER_BATCH_SIZE, false),
+                    summaryQuery()
+                            .isNotNull(Post::getPublishedAt)
+                            .orderByDesc(Post::getUpdatedAt)
+                            .orderByDesc(Post::getId));
+            List<Post> records = batch.getRecords();
+            if (records.isEmpty()) {
+                break;
+            }
+            List<Long> ids = records.stream().map(Post::getId).toList();
+            Map<Long, PostDraft> drafts = postDraftMapper.selectByIds(ids).stream()
+                    .collect(Collectors.toMap(PostDraft::getPostId, Function.identity()));
+            Map<Long, List<String>> tagsByPost = loadTags(ids);
+            for (Post post : records) {
+                PostDraft draft = drafts.get(post.getId());
+                if (draft == null) {
+                    throw new IllegalStateException("文章 " + post.getId() + " 没有工作副本");
+                }
+                List<String> tags = tagsByPost.getOrDefault(post.getId(), List.of());
+                if (stateOf(post, draft, tags) != state) {
+                    continue;
+                }
+                if (total >= pageStart && total < pageEnd) {
+                    items.add(toAdminItem(post, draft, tags));
+                }
+                total++;
+            }
+            if (records.size() < STATE_FILTER_BATCH_SIZE) {
+                break;
+            }
+        }
+        return new PageResult<>(items, page, size, total);
+    }
+
+    private static LambdaQueryWrapper<Post> summaryQuery() {
+        return new LambdaQueryWrapper<Post>()
+                .select(Post::getId, Post::getSlug, Post::getTitle, Post::getExcerpt,
+                        Post::getContentMd, Post::getFeatured, Post::getPublishedAt, Post::getUpdatedAt);
+    }
+
+    private List<AdminPostItem> toItems(List<Post> records) {
         if (records.isEmpty()) {
-            return new PageResult<>(List.of(), page, size, result.getTotal());
+            return List.of();
         }
         List<Long> ids = records.stream().map(Post::getId).toList();
         Map<Long, PostDraft> drafts = postDraftMapper.selectByIds(ids).stream()
@@ -88,17 +166,22 @@ public class PostAdminService {
                 .filter(post -> post.getPublishedAt() != null)
                 .map(Post::getId)
                 .toList();
-        Map<Long, List<String>> tagsByPost = new HashMap<>();
-        if (!publishedIds.isEmpty()) {
-            for (PostTagName tagName : tagMapper.selectNamesByPostIds(publishedIds)) {
-                tagsByPost.computeIfAbsent(tagName.getPostId(), k -> new ArrayList<>()).add(tagName.getName());
-            }
-        }
-        List<AdminPostItem> items = records.stream()
+        Map<Long, List<String>> tagsByPost = loadTags(publishedIds);
+        return records.stream()
                 .map(post -> toAdminItem(post, drafts.get(post.getId()),
                         tagsByPost.getOrDefault(post.getId(), List.of())))
                 .toList();
-        return new PageResult<>(items, page, size, result.getTotal());
+    }
+
+    private Map<Long, List<String>> loadTags(List<Long> postIds) {
+        Map<Long, List<String>> tagsByPost = new HashMap<>();
+        if (postIds.isEmpty()) {
+            return tagsByPost;
+        }
+        for (PostTagName tagName : tagMapper.selectNamesByPostIds(postIds)) {
+            tagsByPost.computeIfAbsent(tagName.getPostId(), k -> new ArrayList<>()).add(tagName.getName());
+        }
+        return tagsByPost;
     }
 
     public DraftResponse getDraft(String postId) {

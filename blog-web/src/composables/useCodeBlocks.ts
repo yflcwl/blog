@@ -20,9 +20,11 @@ function languageOf(code: HTMLElement): string | null {
  * 给代码上色；在每个代码块外面套上原型的标题栏（语言名和复制按钮）。
  */
 export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string>) {
-  /** 复制按钮恢复原文字的计时器，卸载时清理。 */
-  let restoreTimer: number | undefined
+  /** 每个复制按钮恢复原文字的计时器，按按钮独立管理，卸载时清理。 */
+  const restoreTimers = new Map<HTMLButtonElement, number>()
   let clickListenerAttached = false
+  let listenerRoot: HTMLElement | null = null
+  let active = true
 
   function enhance() {
     const root = article.value
@@ -32,6 +34,7 @@ export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string
     if (!clickListenerAttached) {
       // 标题栏里的按钮是直接创建的页面元素，所以在正文容器上统一处理点击
       root.addEventListener('click', onClick)
+      listenerRoot = root
       clickListenerAttached = true
     }
     for (const pre of root.querySelectorAll<HTMLPreElement>('pre')) {
@@ -71,17 +74,25 @@ export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string
       return
     }
     const copied = await copyText(code.textContent ?? '')
+    if (!active) {
+      return
+    }
     showToast(copied ? '代码已复制到剪贴板' : '复制失败', copied ? 'success' : 'error')
     if (!copied) {
       return
     }
     button.textContent = '已复制'
     button.classList.add('action-primary')
-    window.clearTimeout(restoreTimer)
-    restoreTimer = window.setTimeout(() => {
+    const pending = restoreTimers.get(button)
+    if (pending !== undefined) {
+      window.clearTimeout(pending)
+    }
+    const timer = window.setTimeout(() => {
+      restoreTimers.delete(button)
       button.textContent = '复制'
       button.classList.remove('action-primary')
     }, COPIED_LABEL_MS)
+    restoreTimers.set(button, timer)
   }
 
   function onClick(event: Event) {
@@ -96,13 +107,22 @@ export function useCodeBlocks(article: Ref<HTMLElement | null>, html: Ref<string
     async () => {
       // 等正文显示到页面上之后再处理其中的代码块
       await nextTick()
+      if (!active) {
+        return
+      }
       enhance()
     },
     { immediate: true },
   )
 
   onBeforeUnmount(() => {
-    window.clearTimeout(restoreTimer)
-    article.value?.removeEventListener('click', onClick)
+    active = false
+    for (const timer of restoreTimers.values()) {
+      window.clearTimeout(timer)
+    }
+    restoreTimers.clear()
+    listenerRoot?.removeEventListener('click', onClick)
+    listenerRoot = null
+    clickListenerAttached = false
   })
 }

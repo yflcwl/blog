@@ -45,6 +45,9 @@ public class SecurityConfig {
                         // 点赞、发表评论和修改昵称只接受 type=reader 的令牌，由 Spring Security 统一验签
                         .requestMatchers(HttpMethod.POST, "/api/posts/*/like", "/api/posts/*/comments")
                         .hasAuthority(READER_AUTHORITY)
+                        // 读取当前读者对某篇文章的点赞状态，同样只接受读者令牌
+                        .requestMatchers(HttpMethod.GET, "/api/posts/*/like")
+                        .hasAuthority(READER_AUTHORITY)
                         .requestMatchers(HttpMethod.PUT, "/api/auth/nickname")
                         .hasAuthority(READER_AUTHORITY)
                         .anyRequest().permitAll())

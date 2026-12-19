@@ -1075,3 +1075,688 @@ describe('文章编辑器图片上传', () => {
     expect(dirtyEvent.defaultPrevented).toBe(true)
   })
 })
+
+describe('草稿自动保存', () => {
+  beforeEach(() => {
+    getDraftMock.mockReset()
+    saveDraftMock.mockReset()
+    publishPostMock.mockReset()
+    createPostMock.mockReset()
+    deletePostMock.mockReset()
+    listAdminTagsMock.mockReset()
+    uploadImageMock.mockReset()
+    listAdminTagsMock.mockResolvedValue([])
+    saveDraftMock.mockResolvedValue({} as never)
+    publishPostMock.mockResolvedValue(undefined)
+    createPostMock.mockResolvedValue({ id: 'new-1' })
+    deletePostMock.mockResolvedValue(undefined)
+    wrapper?.unmount()
+    wrapper = null
+    activeRouter = null
+    document.body.innerHTML = ''
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    activeRouter = null
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('无修改不发请求，连续输入只在停止 2 秒后自动保存一次', async () => {
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始正文')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(1000)
+    await contentTextarea(w).setValue('AB')
+    await vi.advanceTimersByTimeAsync(1000)
+    await contentTextarea(w).setValue('ABC')
+    await vi.advanceTimersByTimeAsync(1999)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', {
+      title: '测试标题',
+      slug: 'post-1',
+      excerpt: '',
+      contentMd: 'ABC',
+      tags: '',
+      featured: false,
+    })
+    expect(successSpy).not.toHaveBeenCalled()
+  })
+
+  it('修改后改回已保存内容会取消自动保存计时器', async () => {
+    const w = await mountEditor('初始正文')
+    await contentTextarea(w).setValue('临时修改')
+    await vi.advanceTimersByTimeAsync(1500)
+    await contentTextarea(w).setValue('初始正文')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('新建空白页等待不发请求，首次手动保存创建一次后才启用自动保存', async () => {
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('新文章')
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('new-1', expect.objectContaining({ contentMd: '新文章' }))
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new-1/edit')
+
+    await contentTextarea(w).setValue('自动保存的新内容')
+    await vi.advanceTimersByTimeAsync(1999)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith(
+      'new-1',
+      expect.objectContaining({ contentMd: '自动保存的新内容' }),
+    )
+  })
+
+  it('自动保存在途时继续编辑只确认提交快照，完成后自动保存新内容', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('B')
+    await vi.advanceTimersByTimeAsync(1000)
+    pending.resolve({} as never)
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(contentValue(w)).toBe('B')
+    expect(successSpy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1999)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: 'B' }))
+    expect(createPostMock).not.toHaveBeenCalled()
+  })
+
+  it('手动保存在自动保存计时器触发前抢先执行，只发一次手动请求', async () => {
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('手动保存内容')
+    await vi.advanceTimersByTimeAsync(1500)
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '手动保存内容' }))
+    expect(successSpy).toHaveBeenCalledWith('已保存草稿')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('自动保存在途时点击手动保存会等待完成并提交最新内容', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await contentTextarea(w).setValue('B')
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenNthCalledWith(1, 'post-1', expect.objectContaining({ contentMd: 'A' }))
+    expect(saveDraftMock).toHaveBeenNthCalledWith(2, 'post-1', expect.objectContaining({ contentMd: 'B' }))
+    expect(successSpy).toHaveBeenCalledTimes(1)
+    expect(successSpy).toHaveBeenCalledWith('已保存草稿')
+  })
+
+  it('发布前等待在途自动保存，保存最新内容后再发布', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await contentTextarea(w).setValue('B')
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(publishPostMock).not.toHaveBeenCalled()
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: 'B' }))
+    expect(publishPostMock).toHaveBeenCalledWith('post-1')
+    expect(saveDraftMock.mock.invocationCallOrder[1]!).toBeLessThan(
+      publishPostMock.mock.invocationCallOrder[0]!,
+    )
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('图片上传期间延后自动保存，上传结束并停止输入后保存插入图片的正文', async () => {
+    let resolveUpload: (value: { url: string }) => void = () => {}
+    uploadImageMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpload = resolve
+      }),
+    )
+    const w = await mountEditor('正文')
+    await contentTextarea(w).setValue('修改正文')
+    await vi.advanceTimersByTimeAsync(1000)
+    focusAt(w, 4)
+    fireFileEvent(contentTextarea(w).element, 'paste', [imageFile('auto.png')])
+    await w.vm.$nextTick()
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+    expect(uploadImageMock).toHaveBeenCalledTimes(1)
+
+    resolveUpload({ url: 'https://example.com/auto.png' })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1999)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith(
+      'post-1',
+      expect.objectContaining({
+        contentMd: '修改正文![auto.png](https://example.com/auto.png)',
+      }),
+    )
+  })
+
+  it('自动保存失败保留正文并显示重试入口，不无限重试，重试成功后清除失败状态', async () => {
+    saveDraftMock.mockRejectedValueOnce(new Error('网络失败'))
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('失败内容')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(contentValue(w)).toBe('失败内容')
+    expect(w.find('[data-auto-save-failed]').exists()).toBe(true)
+    expect(w.find('[data-auto-save-failed]').text()).toContain('自动保存失败')
+    const retryButton = w.find('[data-auto-save-retry]')
+    expect(retryButton.exists()).toBe(true)
+    expect(retryButton.text()).toBe('重试')
+    expect(errorSpy).not.toHaveBeenCalled()
+    const failedUnload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(failedUnload)
+    expect(failedUnload.defaultPrevented).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await retryButton.trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: '失败内容' }))
+    expect(w.find('[data-auto-save-failed]').exists()).toBe(false)
+    expect(w.find('[data-auto-save-retry]').exists()).toBe(false)
+    const savedUnload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(savedUnload)
+    expect(savedUnload.defaultPrevented).toBe(false)
+  })
+
+  it('自动保存失败后再次编辑，停止输入 2 秒后重新尝试', async () => {
+    saveDraftMock.mockRejectedValueOnce(new Error('网络失败'))
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('第一次')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(w.find('[data-auto-save-failed]').exists()).toBe(true)
+
+    await contentTextarea(w).setValue('第二次')
+    await vi.advanceTimersByTimeAsync(1999)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: '第二次' }))
+    expect(w.find('[data-auto-save-failed]').exists()).toBe(false)
+  })
+
+  it('手动保存失败时提示错误、保留内容且不会自动重试', async () => {
+    saveDraftMock.mockRejectedValueOnce(new Error('保存失败'))
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('手动保存失败')
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(errorSpy).toHaveBeenCalledWith('保存失败')
+    expect(contentValue(w)).toBe('手动保存失败')
+    expect(successSpy).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('发布前保存失败时提示错误且不调用发布接口', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    saveDraftMock.mockRejectedValueOnce(new Error('保存失败'))
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('准备发布')
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '准备发布' }))
+    expect(publishPostMock).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledWith('保存失败')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+    expect(contentValue(w)).toBe('准备发布')
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('离开存草稿时等待在途自动保存并保存最新内容', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('B')
+    const navigation = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    pending.resolve({} as never)
+    await flushPromises()
+    await navigation
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenNthCalledWith(1, 'post-1', expect.objectContaining({ contentMd: 'A' }))
+    expect(saveDraftMock).toHaveBeenNthCalledWith(2, 'post-1', expect.objectContaining({ contentMd: 'B' }))
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('离开存草稿时若在途自动保存已覆盖最新内容则直接离开', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    const navigation = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    pending.resolve({} as never)
+    await flushPromises()
+    await navigation
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('离开确认选择不保存后，在途请求完成不再补发请求也不伪造取消', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+
+    pending.resolve({} as never)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(warningSpy).not.toHaveBeenCalled()
+  })
+
+  it('离开确认选择不保存时取消待执行自动保存计时器', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('未保存')
+    await vi.advanceTimersByTimeAsync(1000)
+    await activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('卸载后清理自动保存计时器，推进时间不再发请求', async () => {
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('未保存')
+    await vi.advanceTimersByTimeAsync(1000)
+    w.unmount()
+    wrapper = null
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).not.toHaveBeenCalled()
+  })
+
+  it('卸载后在途请求完成不弹提示、不再调度自动保存', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    w.unmount()
+    wrapper = null
+    pending.resolve({} as never)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(warningSpy).not.toHaveBeenCalled()
+  })
+
+  it('卸载后在途自动保存失败不弹提示、不显示重试且不再调度', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    w.unmount()
+    wrapper = null
+    pending.reject(new Error('网络失败'))
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(warningSpy).not.toHaveBeenCalled()
+    expect(document.body.querySelector('[data-auto-save-failed]')).toBeNull()
+  })
+
+  it('卸载时清理新建文章离开后待触发的路由同步定时器', async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const pendingSave = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pendingSave.promise)
+    const w = await mountNewEditor()
+    await contentTextarea(w).setValue('A')
+
+    const navigation = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledWith('new-1', expect.objectContaining({ contentMd: 'A' }))
+    await contentTextarea(w).setValue('B')
+    pendingSave.resolve({} as never)
+    await flushPromises()
+    await navigation.catch(() => {})
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new')
+    const replaceSpy = vi.spyOn(activeRouter!, 'replace')
+
+    w.unmount()
+    wrapper = null
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(replaceSpy).not.toHaveBeenCalled()
+    expect(createPostMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(document.body.querySelector('[data-auto-save-failed]')).toBeNull()
+  })
+
+  it('自动保存在途且无新编辑时点击手动保存，等待完成且不重复提交或重复提示', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await actionButton(w, '保存草稿').trigger('click')
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(successSpy).not.toHaveBeenCalled()
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(successSpy).toHaveBeenCalledTimes(1)
+    expect(successSpy).toHaveBeenCalledWith('已保存草稿')
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('自动保存在途且无新编辑时点击发布，等待完成且不重复保存并只提示已发布', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const w = await mountEditor('初始')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await actionButton(w, '发布').trigger('click')
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(publishPostMock).not.toHaveBeenCalled()
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(publishPostMock).toHaveBeenCalledTimes(1)
+    expect(publishPostMock).toHaveBeenCalledWith('post-1')
+    expect(successSpy).toHaveBeenCalledTimes(1)
+    expect(successSpy).toHaveBeenCalledWith('已发布')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+
+  it('自动保存在途时改回已保存内容后离开，会等待在途写入并重新确认是否存草稿', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('S')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: 'A' }))
+
+    await contentTextarea(w).setValue('S')
+    await flushPromises()
+    const navigation = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).toHaveBeenCalledWith('是否存草稿', '提示', {
+      confirmButtonText: '存草稿',
+      cancelButtonText: '不保存',
+      distinguishCancelAndClose: true,
+      type: 'warning',
+    })
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: 'S' }))
+    await navigation
+    await flushPromises()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/tags')
+    expect(warningSpy).not.toHaveBeenCalled()
+    expect(deletePostMock).not.toHaveBeenCalled()
+  })
+
+  it('自动保存在途改回原内容后离开选择不保存可离开，已发出的请求不被伪造撤销', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => undefined as never)
+    const w = await mountEditor('S')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    await contentTextarea(w).setValue('S')
+    await w.find('[data-editor-back]').trigger('click')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+
+    pending.resolve({} as never)
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(createPostMock).not.toHaveBeenCalled()
+    expect(successSpy).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(warningSpy).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(10000)
+    await flushPromises()
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('自动保存在途改回原内容后离开，在途保存失败且当前仍干净时直接放行', async () => {
+    const pending = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pending.promise)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
+    const w = await mountEditor('S')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    await contentTextarea(w).setValue('S')
+
+    const navigation = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    pending.reject(new Error('网络失败'))
+    await flushPromises()
+    await navigation
+    await flushPromises()
+
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/tags')
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+    expect(deletePostMock).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('自动保存在途改回原内容后并发离开共享等待与确认决策', async () => {
+    const pendingA = deferred<never>()
+    saveDraftMock.mockReturnValueOnce(pendingA.promise)
+    const pendingConfirm = deferred<never>()
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockReturnValue(pendingConfirm.promise as never)
+    const w = await mountEditor('S')
+    await contentTextarea(w).setValue('A')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    await contentTextarea(w).setValue('S')
+
+    const first = activeRouter!.push('/admin/tags')
+    await flushPromises()
+    const second = activeRouter!.push('/admin/posts')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+
+    pendingA.resolve({} as never)
+    await flushPromises()
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(saveDraftMock).toHaveBeenCalledTimes(1)
+
+    pendingConfirm.resolve('confirm' as never)
+    await Promise.allSettled([first, second])
+    await flushPromises()
+
+    expect(saveDraftMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftMock).toHaveBeenLastCalledWith('post-1', expect.objectContaining({ contentMd: 'S' }))
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
+  })
+})

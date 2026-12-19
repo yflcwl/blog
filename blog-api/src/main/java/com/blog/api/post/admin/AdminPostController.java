@@ -2,6 +2,8 @@ package com.blog.api.post.admin;
 
 import com.blog.api.support.PageParams;
 import com.blog.common.ApiResponse;
+import com.blog.common.BusinessException;
+import com.blog.common.ErrorCode;
 import com.blog.service.post.PostAdminService;
 import com.blog.service.post.PublishService;
 import com.blog.service.model.AdminPostItem;
@@ -9,6 +11,7 @@ import com.blog.service.model.DraftRequest;
 import com.blog.service.model.DraftResponse;
 import com.blog.service.model.IdResponse;
 import com.blog.service.model.PageResult;
+import com.blog.service.model.PostState;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,9 +46,21 @@ public class AdminPostController {
     @GetMapping
     public ApiResponse<PageResult<AdminPostItem>> list(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String state) {
         PageParams.validate(page, size);
-        return ApiResponse.ok(postAdminService.list(page, size));
+        return ApiResponse.ok(postAdminService.list(page, size, parseState(state)));
+    }
+
+    private static PostState parseState(String state) {
+        if (state == null || state.isBlank()) {
+            return null;
+        }
+        try {
+            return PostState.valueOf(state.strip());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "文章状态不正确");
+        }
     }
 
     @GetMapping("/{id}/draft")
