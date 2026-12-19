@@ -22,21 +22,48 @@
         ORDER BY p.featured DESC, p.published_at DESC, p.id DESC
     </select>
 
-    <!-- 用 EXISTS 替代 LEFT JOIN + DISTINCT，避免标签连接放大行数以及大字段去重临时表 -->
+    <select id="selectAdminPage" resultType="com.blog.data.projection.AdminPostRow">
+        SELECT p.id, IF(p.published_at IS NULL, d.title, p.title) AS title,
+               p.slug, p.publication_state, p.featured, p.published_at, p.updated_at
+        FROM post p
+        LEFT JOIN post_draft d ON d.post_id = p.id AND p.published_at IS NULL
+        WHERE p.deleted = 0
+        <if test="state != null">
+            AND p.publication_state = #{state}
+        </if>
+        ORDER BY p.updated_at DESC, p.id DESC
+    </select>
+
+    <update id="updatePublicationState">
+        UPDATE post SET publication_state = #{state}
+        WHERE deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="ngramTokenSize" resultType="int">
+        SELECT @@ngram_token_size
+    </select>
+
+    <!-- 全文索引只缩小候选范围，保留原来的子串匹配语义。标签独立查找，按文章编号去重。 -->
     <select id="searchPublished" resultType="com.blog.data.entity.Post">
         SELECT <include refid="summaryColumns"/>
         FROM post p
+        JOIN (
+            SELECT id FROM post
+            <if test="term != null">FORCE INDEX (ft_post_search)</if>
+            WHERE deleted = 0 AND published_at IS NOT NULL
+            <if test="term != null">
+                AND MATCH(title, excerpt, content_md) AGAINST(#{term} IN BOOLEAN MODE)
+            </if>
+              AND (title LIKE CONCAT('%', #{keyword}, '%')
+                OR excerpt LIKE CONCAT('%', #{keyword}, '%')
+                OR content_md LIKE CONCAT('%', #{keyword}, '%'))
+            UNION
+            SELECT pt.post_id FROM tag t
+            JOIN post_tag pt ON pt.tag_id = t.id
+            WHERE t.name LIKE CONCAT('%', #{keyword}, '%')
+        ) hits ON hits.id = p.id
         WHERE <include refid="publishedCondition"/>
-          AND (p.title LIKE CONCAT('%', #{keyword}, '%')
-               OR p.excerpt LIKE CONCAT('%', #{keyword}, '%')
-               OR p.content_md LIKE CONCAT('%', #{keyword}, '%')
-               OR EXISTS (
-                   SELECT 1
-                   FROM post_tag pt
-                   INNER JOIN tag t ON t.id = pt.tag_id
-                   WHERE pt.post_id = p.id
-                     AND t.name LIKE CONCAT('%', #{keyword}, '%')
-               ))
         ORDER BY p.published_at DESC, p.id DESC
         LIMIT #{limit}
     </select>

@@ -17,6 +17,7 @@ import com.blog.data.mapper.PostMapper;
 import com.blog.data.mapper.PostTagMapper;
 import com.blog.data.mapper.TagMapper;
 import com.blog.data.projection.PostTagName;
+import com.blog.data.projection.AdminPostRow;
 import com.blog.service.model.AdminPostItem;
 import com.blog.service.model.DraftRequest;
 import com.blog.service.model.DraftResponse;
@@ -24,6 +25,7 @@ import com.blog.service.model.PageResult;
 import com.blog.service.model.PostState;
 import com.blog.service.support.Ids;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -70,107 +72,48 @@ public class PostAdminService {
         return String.valueOf(post.getId());
     }
 
-    private static final int STATE_FILTER_BATCH_SIZE = 50;
-
     /** 后台的文章列表，按最近修改时间倒序。未发布的文章显示工作副本中的标题。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResult<AdminPostItem> list(int page, int size) {
         return list(page, size, null);
     }
 
     /** 后台的文章列表，可按状态先筛选再分页；state 为空表示不筛选。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResult<AdminPostItem> list(int page, int size, PostState state) {
-        if (state == null) {
-            return listUnfiltered(page, size);
-        }
-        if (state == PostState.UNPUBLISHED) {
-            return listUnpublished(page, size);
-        }
-        return listPublishedByState(page, size, state);
+        Page<AdminPostRow> result = postMapper.selectAdminPage(new Page<>(page, size),
+                state == null ? null : state.name());
+        List<AdminPostItem> items = result.getRecords().stream()
+                .map(row -> new AdminPostItem(row.id().toString(), row.title(), row.slug(),
+                        PostState.valueOf(row.publicationState()), row.featured(), row.publishedAt(), row.updatedAt()))
+                .toList();
+        return new PageResult<>(items, page, size, result.getTotal());
     }
 
-    private PageResult<AdminPostItem> listUnfiltered(int page, int size) {
-        Page<Post> result = postMapper.selectPage(new Page<>(page, size),
-                summaryQuery()
-                        .orderByDesc(Post::getUpdatedAt)
-                        .orderByDesc(Post::getId));
-        return new PageResult<>(toItems(result.getRecords()), page, size, result.getTotal());
-    }
-
-    private PageResult<AdminPostItem> listUnpublished(int page, int size) {
-        Page<Post> result = postMapper.selectPage(new Page<>(page, size),
-                summaryQuery()
-                        .isNull(Post::getPublishedAt)
-                        .orderByDesc(Post::getUpdatedAt)
-                        .orderByDesc(Post::getId));
-        return new PageResult<>(toItems(result.getRecords()), page, size, result.getTotal());
-    }
-
-    /**
-     * 已发布文章的状态筛选需要比较工作副本和发布内容，因此分批读取候选文章并批量加载草稿、标签。
-     * 只保留当前页的结果，同时扫描完所有候选以得到准确总数。
-     */
-    private PageResult<AdminPostItem> listPublishedByState(int page, int size, PostState state) {
-        long pageStart = (long) (page - 1) * size;
-        long pageEnd = pageStart + size;
-        long total = 0;
-        List<AdminPostItem> items = new ArrayList<>();
-        for (int batchNumber = 1; ; batchNumber++) {
-            Page<Post> batch = postMapper.selectPage(new Page<>(batchNumber, STATE_FILTER_BATCH_SIZE, false),
-                    summaryQuery()
-                            .isNotNull(Post::getPublishedAt)
-                            .orderByDesc(Post::getUpdatedAt)
-                            .orderByDesc(Post::getId));
-            List<Post> records = batch.getRecords();
-            if (records.isEmpty()) {
-                break;
+    /** 标签变更也可能让原来不同的草稿与发布版重新一致。只重算受影响的已发布文章。 */
+    void refreshStates(List<Long> ids) {
+        for (int start = 0; start < ids.size(); start += 50) {
+            List<Long> batch = ids.subList(start, Math.min(start + 50, ids.size()));
+            List<Post> posts = postMapper.selectList(new LambdaQueryWrapper<Post>()
+                    .select(Post::getId, Post::getSlug, Post::getTitle, Post::getExcerpt,
+                            Post::getContentMd, Post::getFeatured, Post::getPublishedAt)
+                    .in(Post::getId, batch).isNotNull(Post::getPublishedAt)
+                    .orderByAsc(Post::getId).last("FOR UPDATE"));
+            if (posts.isEmpty()) {
+                continue;
             }
-            List<Long> ids = records.stream().map(Post::getId).toList();
-            Map<Long, PostDraft> drafts = postDraftMapper.selectByIds(ids).stream()
+            Map<Long, PostDraft> drafts = postDraftMapper.selectByIds(batch).stream()
                     .collect(Collectors.toMap(PostDraft::getPostId, Function.identity()));
-            Map<Long, List<String>> tagsByPost = loadTags(ids);
-            for (Post post : records) {
+            Map<Long, List<String>> tags = loadTags(batch);
+            Map<PostState, List<Long>> groups = new HashMap<>();
+            for (Post post : posts) {
                 PostDraft draft = drafts.get(post.getId());
-                if (draft == null) {
-                    throw new IllegalStateException("文章 " + post.getId() + " 没有工作副本");
-                }
-                List<String> tags = tagsByPost.getOrDefault(post.getId(), List.of());
-                if (stateOf(post, draft, tags) != state) {
-                    continue;
-                }
-                if (total >= pageStart && total < pageEnd) {
-                    items.add(toAdminItem(post, draft, tags));
-                }
-                total++;
+                PostState state = draft == null ? PostState.PUBLISHED
+                        : stateOf(post, draft, tags.getOrDefault(post.getId(), List.of()));
+                groups.computeIfAbsent(state, key -> new ArrayList<>()).add(post.getId());
             }
-            if (records.size() < STATE_FILTER_BATCH_SIZE) {
-                break;
-            }
+            groups.forEach((state, postIds) -> postMapper.updatePublicationState(postIds, state.name()));
         }
-        return new PageResult<>(items, page, size, total);
-    }
-
-    private static LambdaQueryWrapper<Post> summaryQuery() {
-        return new LambdaQueryWrapper<Post>()
-                .select(Post::getId, Post::getSlug, Post::getTitle, Post::getExcerpt,
-                        Post::getContentMd, Post::getFeatured, Post::getPublishedAt, Post::getUpdatedAt);
-    }
-
-    private List<AdminPostItem> toItems(List<Post> records) {
-        if (records.isEmpty()) {
-            return List.of();
-        }
-        List<Long> ids = records.stream().map(Post::getId).toList();
-        Map<Long, PostDraft> drafts = postDraftMapper.selectByIds(ids).stream()
-                .collect(Collectors.toMap(PostDraft::getPostId, Function.identity()));
-        List<Long> publishedIds = records.stream()
-                .filter(post -> post.getPublishedAt() != null)
-                .map(Post::getId)
-                .toList();
-        Map<Long, List<String>> tagsByPost = loadTags(publishedIds);
-        return records.stream()
-                .map(post -> toAdminItem(post, drafts.get(post.getId()),
-                        tagsByPost.getOrDefault(post.getId(), List.of())))
-                .toList();
     }
 
     private Map<Long, List<String>> loadTags(List<Long> postIds) {
@@ -190,9 +133,18 @@ public class PostAdminService {
 
     /**
      * 保存工作副本，并刷新文章的修改时间供后台列表排序。
-     * 只写入 post_draft 和 post.updated_at，不改变读者看到的正文。
+     * 保存与发布按相同顺序锁定文章，避免并发覆盖状态。
      */
+    @Transactional
     public DraftResponse saveDraft(String postId, DraftRequest request) {
+        Long id = Ids.parse(postId);
+        Post post = postMapper.selectOne(new LambdaQueryWrapper<Post>()
+                .select(Post::getId, Post::getSlug, Post::getTitle, Post::getExcerpt,
+                        Post::getContentMd, Post::getFeatured, Post::getPublishedAt)
+                .eq(Post::getId, id).last("FOR UPDATE"));
+        if (post == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
         PostDraft draft = findDraft(postId);
         draft.setTitle(request.title());
         draft.setSlug(request.slug());
@@ -206,6 +158,11 @@ public class PostAdminService {
         postMapper.update(null, new LambdaUpdateWrapper<Post>()
                 .eq(Post::getId, draft.getPostId())
                 .set(Post::getUpdatedAt, now));
+        if (post.getPublishedAt() != null) {
+            List<Long> ids = List.of(id);
+            PostState state = stateOf(post, draft, loadTags(ids).getOrDefault(id, List.of()));
+            postMapper.updatePublicationState(ids, state.name());
+        }
         return toResponse(draft);
     }
 
@@ -219,21 +176,6 @@ public class PostAdminService {
         postDraftMapper.deleteById(id);
         postTagMapper.delete(new QueryWrapper<PostTag>().eq("post_id", id));
         postLikeMapper.delete(new QueryWrapper<PostLike>().eq("post_id", id));
-    }
-
-    private AdminPostItem toAdminItem(Post post, PostDraft draft, List<String> publishedTags) {
-        if (draft == null) {
-            // 正常不会发生：工作副本和文章总是一起创建、一起删除
-            throw new IllegalStateException("文章 " + post.getId() + " 没有工作副本");
-        }
-        return new AdminPostItem(
-                String.valueOf(post.getId()),
-                post.getPublishedAt() == null ? draft.getTitle() : post.getTitle(),
-                post.getSlug(),
-                stateOf(post, draft, publishedTags),
-                Boolean.TRUE.equals(post.getFeatured()),
-                post.getPublishedAt(),
-                post.getUpdatedAt());
     }
 
     /** 比较工作副本和已发布内容，判断发布之后有没有新的修改。 */

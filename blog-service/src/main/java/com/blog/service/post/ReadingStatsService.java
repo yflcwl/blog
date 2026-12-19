@@ -12,6 +12,7 @@ import com.blog.service.model.DashboardDay;
 import com.blog.service.model.DashboardResponse;
 import com.blog.service.model.DashboardTopPost;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
@@ -91,11 +92,13 @@ public class ReadingStatsService {
     }
 
     /** 使用当前时间生成后台看板。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardResponse dashboard() {
         return dashboard(Instant.now());
     }
 
     /** 按指定时间生成后台看板，便于测试控制“今日”和七日窗口。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardResponse dashboard(Instant now) {
         LocalDate today = LocalDate.ofInstant(now, zoneId);
         LocalDate windowStart = today.minusDays(DASHBOARD_DAYS - 1L);

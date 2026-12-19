@@ -165,6 +165,7 @@ class AdminPostApiTest extends IntegrationTestBase {
 
         adminRequest(HttpMethod.POST, "/api/admin/posts/" + id + "/publish", null).andExpect(status().isOk());
 
+        expectStateFilter("PUBLISHED", 1, id);
         mockMvc.perform(get("/api/posts/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title").value("没有地址名"));
@@ -395,6 +396,22 @@ class AdminPostApiTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
                 .andExpect(jsonPath("$.data.list[*].id").value(expectedChanged));
+    }
+
+    @Test
+    void stateMatchesExactContentAndRefreshesWhenPublishedTagIsRemoved() throws Exception {
+        String id = createPost();
+        saveDraft(id, draft("精确", "exact", "Abc", "Java"));
+        publish(id);
+        saveDraft(id, draft("精确", "exact", "ABC", "Java"));
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 1, id);
+        saveDraft(id, draft("精确 ", "exact", "Abc", "Java"));
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 1, id);
+        saveDraft(id, draft("精确", "exact", "Abc", ""));
+        expectStateFilter("PUBLISHED_WITH_CHANGES", 1, id);
+        Long tagId = jdbcTemplate.queryForObject("SELECT id FROM tag WHERE name = 'Java'", Long.class);
+        adminRequest(HttpMethod.DELETE, "/api/admin/tags/" + tagId, null).andExpect(status().isOk());
+        expectStateFilter("PUBLISHED", 1, id);
     }
 
     private void expectStateFilter(String state, long total, String... ids) throws Exception {

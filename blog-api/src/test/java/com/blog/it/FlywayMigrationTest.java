@@ -40,7 +40,7 @@ class FlywayMigrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void migratingFromV9BackfillsNicknameForExistingUsers() throws Exception {
+    void migratingFromV9BackfillsNicknamesAndPublicationStates() throws Exception {
         String schema = "blog_flyway_v9_upgrade";
         String jdbcUrl = MYSQL.getJdbcUrl();
         int queryIndex = jdbcUrl.indexOf('?');
@@ -84,6 +84,24 @@ class FlywayMigrationTest extends IntegrationTestBase {
                 statement.setTimestamp(5, createdAt);
                 statement.addBatch();
                 statement.executeBatch();
+                try (Statement seed = connection.createStatement()) {
+                    seed.execute("""
+                            INSERT INTO post (id, slug, title, excerpt, content_md, content_html, published_at, created_at, updated_at)
+                            VALUES (1,'1','旧文','','星云协议','',NOW(),NOW(),NOW()),
+                                   (2,'2','改稿','','发布版','',NOW(),NOW(),NOW()),
+                                   (3,'3','草稿','','','',NULL,NOW(),NOW()),
+                                   (4,'4','标签变更','','正文','',NOW(),NOW(),NOW())
+                            """);
+                    seed.execute("""
+                            INSERT INTO post_draft (post_id,title,excerpt,content_md,slug,tags,updated_at)
+                            VALUES (1,'旧文','','星云协议','','Vue，Java, Vue',NOW()),
+                                   (2,'改稿','','第二版','','',NOW()),
+                                   (3,'草稿','','','','',NOW()),
+                                   (4,'标签变更','','正文','','Java',NOW())
+                            """);
+                    seed.execute("INSERT INTO tag (id,name) VALUES (1,'Java'),(2,'Vue')");
+                    seed.execute("INSERT INTO post_tag (post_id,tag_id) VALUES (1,1),(1,2),(4,2)");
+                }
             }
 
             Flyway.configure()
@@ -91,6 +109,15 @@ class FlywayMigrationTest extends IntegrationTestBase {
                     .locations("classpath:db/migration")
                     .load()
                     .migrate();
+
+            try (Connection connection = DriverManager.getConnection(schemaUrl, "root", rootPassword);
+                 Statement statement = connection.createStatement();
+                 ResultSet states = statement.executeQuery("SELECT publication_state FROM post ORDER BY id")) {
+                for (String expected : List.of("PUBLISHED", "PUBLISHED_WITH_CHANGES", "UNPUBLISHED", "PUBLISHED_WITH_CHANGES")) {
+                    assertThat(states.next()).isTrue();
+                    assertThat(states.getString(1)).isEqualTo(expected);
+                }
+            }
 
             try (Connection connection = DriverManager.getConnection(schemaUrl, "root", rootPassword);
                  Statement statement = connection.createStatement();

@@ -32,6 +32,17 @@ class SearchApiTest extends IntegrationTestBase {
     @Autowired PostDraftMapper postDraftMapper;
 
     @Test
+    void ngramPreservesSubstringAndShortQueries() throws Exception {
+        TestData.post(postMapper, postTagMapper, "exact", true, false, "深海星云协议Java");
+        TestData.post(postMapper, postTagMapper, "split", true, false, "星云和协议");
+        for (String term : List.of("星云协议", "海星", "深", "Java", "协议Java")) {
+            mockMvc.perform(get("/api/search").param("q", term))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].slug", contains("exact")));
+        }
+    }
+
+    @Test
     void matchesTitleExcerptAndTagName() throws Exception {
         Post byTitle = TestData.post(postMapper, postTagMapper, "title-post", true);
         byTitle.setTitle("并发编程入门");

@@ -15,6 +15,8 @@ import com.blog.service.model.PostDetail;
 import com.blog.service.model.PostSummary;
 import com.blog.service.support.ReadingTime;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +36,7 @@ public class PostQueryService {
     }
 
     /** 已发布文章的一页。标签不存在时返回空的一页。 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResult<PostSummary> listPublished(int page, int size, String tagName) {
         Long tagId = null;
         if (tagName != null) {
