@@ -76,7 +76,8 @@ export const http = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
     request<T>(path, 'POST', body, headers),
-  put: <T>(path: string, body?: unknown) => request<T>(path, 'PUT', body),
+  put: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>(path, 'PUT', body, headers),
   delete: <T>(path: string) => request<T>(path, 'DELETE'),
 }
 

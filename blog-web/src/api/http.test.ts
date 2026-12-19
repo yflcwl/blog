@@ -90,4 +90,20 @@ describe('http 请求封装', () => {
     await http.get('/api/admin/posts').catch(() => {})
     expect(onAdminUnauthorized).toHaveBeenCalledTimes(1)
   })
+
+  it('PUT 请求支持单次请求头且不会附带管理员令牌', async () => {
+    const fetchMock = respondWith(200, { code: 0, message: 'ok', data: { nickname: '小明' } })
+    vi.stubGlobal('fetch', fetchMock)
+    setRequestHeaders({ Authorization: 'Bearer admin-token' })
+
+    await http.put('/api/auth/nickname', { nickname: '小明' }, { Authorization: 'Bearer reader-token' })
+
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(path).toBe('/api/auth/nickname')
+    expect(init.method).toBe('PUT')
+    expect(init.body).toBe(JSON.stringify({ nickname: '小明' }))
+    const headers = init.headers as Record<string, string>
+    expect(headers.Authorization).toBe('Bearer reader-token')
+    expect(headers['Content-Type']).toBe('application/json')
+  })
 })
