@@ -1,19 +1,19 @@
 <template>
-  <div class="min-h-dvh flex items-center justify-center px-4 py-8">
-    <div class="auth-panel w-full p-6 sm:p-10 view-enter">
+  <div class="auth-page flex items-center justify-center px-4" :class="{ 'auth-page-register': mode === 'register' }">
+    <div class="auth-panel view-enter" :class="mode === 'register' ? 'auth-panel-register p-4 sm:p-6' : 'p-6 sm:p-10'">
       <button
         type="button"
-        class="action action-quiet action-sm group mb-5"
+        class="action action-quiet action-sm group auth-back mb-5"
         @click="goBack"
       >
         <el-icon class="w-4 h-4 group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>
         返回
       </button>
-      <div class="flex justify-center mb-3">
+      <div class="auth-logo flex justify-center mb-3">
         <img src="../assets/mark.svg" width="30" height="25" alt="" />
       </div>
-      <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h1>
-      <p class="text-sm text-inkMuted text-center mb-6">登录或注册后参与互动</p>
+      <h1 class="auth-title text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h1>
+      <p class="auth-subtitle text-sm text-inkMuted text-center mb-6">登录或注册后参与互动</p>
 
       <el-tabs v-model="mode" stretch class="auth-tabs" @tab-change="onTabChange">
         <el-tab-pane label="登录" name="login" />
@@ -64,28 +64,31 @@
       <!-- 注册表单 -->
       <el-form
         v-else
+        class="register-form"
         :model="registerForm"
         label-position="top"
         size="large"
         @submit.prevent="submitRegister"
       >
-        <el-form-item label="用户名">
-          <el-input
-            v-model="registerForm.username"
-            :prefix-icon="User"
-            placeholder="用于登录的用户名"
-            autocomplete="username"
-          />
-        </el-form-item>
-        <el-form-item label="昵称">
-          <el-input
-            v-model="registerForm.nickname"
-            :prefix-icon="User"
-            placeholder="登录后显示的名字"
-            maxlength="50"
-            autocomplete="nickname"
-          />
-        </el-form-item>
+        <div class="register-grid">
+          <el-form-item label="用户名">
+            <el-input
+              v-model="registerForm.username"
+              :prefix-icon="User"
+              placeholder="用于登录的用户名"
+              autocomplete="username"
+            />
+          </el-form-item>
+          <el-form-item label="昵称">
+            <el-input
+              v-model="registerForm.nickname"
+              :prefix-icon="User"
+              placeholder="登录后显示的名字"
+              maxlength="50"
+              autocomplete="nickname"
+            />
+          </el-form-item>
+        </div>
         <el-form-item label="邮箱">
           <el-input
             v-model="registerForm.email"
@@ -126,8 +129,8 @@
           />
         </el-form-item>
 
-        <el-alert v-if="error" :title="error" type="error" :closable="false" class="mb-4" />
-        <el-alert v-if="notice" :title="notice" type="success" :closable="false" class="mb-4" />
+        <el-alert v-if="error" :title="error" type="error" :closable="false" class="register-alert" />
+        <el-alert v-if="notice" :title="notice" type="success" :closable="false" class="register-alert" />
 
         <el-button
           type="primary"
@@ -356,6 +359,108 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.auth-page {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.auth-page .auth-panel {
+  width: 100%;
+  max-width: 440px;
+}
+
+.auth-panel-register {
+  padding: 16px 20px;
+}
+
+.auth-panel-register .auth-back {
+  margin-bottom: 8px;
+}
+
+.auth-panel-register .auth-logo {
+  margin-bottom: 4px;
+}
+
+.auth-panel-register .auth-logo img {
+  width: 24px;
+  height: 20px;
+}
+
+.auth-panel-register .auth-title {
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+
+.auth-panel-register .auth-subtitle {
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.auth-panel-register .auth-tabs :deep(.el-tabs__header) {
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 11px;
+}
+
+.auth-panel-register .auth-tabs :deep(.el-tabs__item) {
+  height: 32px;
+}
+
+.auth-panel-register :deep(.el-form-item) {
+  margin-bottom: 8px;
+}
+
+.auth-panel-register :deep(.el-form-item__label) {
+  padding-bottom: 2px;
+  line-height: 18px;
+  font-size: 13px;
+}
+
+.auth-panel-register :deep(.el-input__wrapper),
+.auth-panel-register :deep(.el-button) {
+  min-height: 38px;
+}
+
+.auth-panel-register .auth-tabs :deep(.el-tabs__item) {
+  line-height: 32px;
+}
+
+.auth-panel-register :deep(.el-button--primary) {
+  margin-top: 2px;
+}
+
+.register-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.register-alert {
+  margin-bottom: 8px;
+}
+
+@media (min-width: 640px) {
+  .register-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 700px) {
+  .auth-panel-register {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .auth-panel-register .auth-logo,
+  .auth-panel-register .auth-subtitle {
+    display: none;
+  }
+
+  .auth-panel-register .auth-back {
+    margin-bottom: 4px;
+  }
+}
+
 .auth-tabs :deep(.el-tabs__header) {
   margin-bottom: 20px;
   padding: 4px;

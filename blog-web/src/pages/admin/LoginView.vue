@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full max-w-sm">
+  <div class="w-full max-w-[440px]">
     <div class="auth-panel w-full p-8 sm:p-10 view-enter">
       <div class="flex justify-center mb-3">
         <img src="../../assets/mark.svg" width="30" height="25" alt="" />
