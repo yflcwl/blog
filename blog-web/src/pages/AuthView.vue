@@ -74,6 +74,15 @@
             autocomplete="username"
           />
         </el-form-item>
+        <el-form-item label="昵称">
+          <el-input
+            v-model="registerForm.nickname"
+            :prefix-icon="User"
+            placeholder="登录后显示的名字"
+            maxlength="50"
+            autocomplete="nickname"
+          />
+        </el-form-item>
         <el-form-item label="邮箱">
           <el-input
             v-model="registerForm.email"
@@ -131,7 +140,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, User } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { register, sendRegisterCode } from '../api/register'
 import { useReaderStore } from '../stores/reader'
@@ -145,7 +154,7 @@ const mode = ref<'login' | 'register'>(
 )
 
 const loginForm = reactive({ account: '', password: '' })
-const registerForm = reactive({ username: '', email: '', code: '', password: '' })
+const registerForm = reactive({ username: '', nickname: '', email: '', code: '', password: '' })
 
 const sending = ref(false)
 const submitting = ref(false)
@@ -229,10 +238,16 @@ async function submitRegister() {
   if (submitting.value) return
   error.value = ''
   notice.value = ''
+  const nickname = registerForm.nickname.trim()
+  if (!nickname) {
+    error.value = '请输入昵称'
+    return
+  }
   submitting.value = true
   try {
     await register({
       username: registerForm.username,
+      nickname,
       email: registerForm.email,
       code: registerForm.code,
       password: registerForm.password,
