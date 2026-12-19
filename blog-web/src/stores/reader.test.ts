@@ -55,6 +55,27 @@ describe('读者登录状态', () => {
     expect(reader.nickname).toBe('')
   })
 
+  it('登录响应缺少昵称时不保存 undefined 也不进入已登录态', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      respondWith({ token: 't-1', username: 'u1', email: 'u1@test.com' }),
+    ))
+    const reader = useReaderStore()
+
+    await reader.login('u1@test.com', 'secret')
+
+    expect(reader.isLoggedIn).toBe(false)
+    expect(reader.nickname).toBe('')
+    expect(localStorage.getItem('blog.readerNickname')).toBeNull()
+  })
+
+  it('本地缓存的昵称为空白时不进入已登录态', () => {
+    localStorage.setItem('blog.readerToken', 't-1')
+    localStorage.setItem('blog.readerNickname', '   ')
+    const reader = useReaderStore()
+
+    expect(reader.isLoggedIn).toBe(false)
+  })
+
   it('修改昵称后更新状态和本地存储', async () => {
     const fetchMock = vi
       .fn()

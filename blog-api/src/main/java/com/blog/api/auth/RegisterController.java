@@ -74,7 +74,7 @@ public class RegisterController {
 
     public record RegisterRequest(
             @NotBlank(message = "请输入用户名") @Size(min = 2, max = 50, message = "用户名长度需在 2 到 50 位之间") String username,
-            @NotBlank(message = "请输入昵称") @Size(max = 50, message = "昵称长度不能超过 50 个字符") String nickname,
+            @NotBlank(message = "请输入昵称") String nickname,
             @NotBlank(message = "请输入邮箱") @Email(message = "邮箱格式不正确") String email,
             @NotBlank(message = "请输入验证码") String code,
             @NotBlank(message = "请输入密码") @Size(min = 6, max = 72, message = "密码长度需在 6 到 72 位之间") String password) {
@@ -89,8 +89,7 @@ public class RegisterController {
     }
 
     public record NicknameRequest(
-            @NotBlank(message = "请输入昵称")
-            @Size(max = 50, message = "昵称长度不能超过 50 个字符") String nickname) {
+            @NotBlank(message = "请输入昵称") String nickname) {
     }
 
     public record NicknameResponse(String nickname) {
