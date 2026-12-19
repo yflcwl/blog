@@ -147,6 +147,7 @@ class MapperTest extends IntegrationTestBase {
 
         User admin = new User();
         admin.setUsername("round-admin");
+        admin.setNickname("round-admin");
         admin.setPasswordHash("hash");
         admin.setRole(UserRole.ADMIN.name());
         admin.setCreatedAt(LocalDateTime.now());
@@ -163,7 +164,9 @@ class MapperTest extends IntegrationTestBase {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM post_like WHERE post_id = ? AND user_id = ?",
                 Integer.class, post.getId(), 8001L)).isEqualTo(1);
-        assertThat(userMapper.selectById(admin.getId()).getRole()).isEqualTo(UserRole.ADMIN.name());
+        User savedAdmin = userMapper.selectById(admin.getId());
+        assertThat(savedAdmin.getRole()).isEqualTo(UserRole.ADMIN.name());
+        assertThat(savedAdmin.getNickname()).isEqualTo("round-admin");
     }
 
     private Post insertPost(String slug, boolean published, boolean featured) {

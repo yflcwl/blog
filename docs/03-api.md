@@ -67,13 +67,27 @@ curl -s -X POST http://localhost:8080/api/posts/文章编号/comments \
   -H "Authorization: Bearer $READER_TOKEN" -H "Content-Type: application/json" -d '{"content":"评论内容"}'
 ```
 
+评论列表和发表评论返回的评论对象中，作者字段是 `nickname`（用户当前昵称；修改昵称后历史评论也按新昵称返回）。
+
 读者登录与注册（验证码通过邮件发送）：
 
 ```bash
 curl -s -X POST http://localhost:8080/api/auth/register/send-code -H "Content-Type: application/json" -d '{"email":"you@example.com"}'
-curl -s -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"username":"你的用户名","email":"you@example.com","code":"验证码","password":"密码"}'
+curl -s -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"username":"你的用户名","nickname":"你的昵称","email":"you@example.com","code":"验证码","password":"密码"}'
 curl -s -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"account":"用户名或邮箱","password":"密码"}'
 ```
+
+- `username` 只用于登录且唯一；`nickname` 注册时必填，去首尾空白后长度 1～50，不要求唯一。
+- 读者登录响应的 `data` 包含 `{ "token": "...", "username": "...", "email": "...", "nickname": "..." }`。
+- 修改当前读者昵称（需要读者令牌；管理员令牌返回 403，未登录返回 401）：
+
+```bash
+curl -s -X PUT http://localhost:8080/api/auth/nickname \
+  -H "Authorization: Bearer $READER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"nickname":"新昵称"}'
+```
+
+成功返回 `{"code":0,"message":"ok","data":{"nickname":"新昵称"}}`；昵称为空或超过 50 字符返回 400（业务错误码 1000）。
 
 ## 4. 上传图片到 OSS
 

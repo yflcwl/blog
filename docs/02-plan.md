@@ -557,7 +557,7 @@ D:/JavaProject/blog
 - `V7__drop_category.sql` 删除文章和草稿的 `category_id`，并删除 `category` 表；后端分类实体、Mapper、服务、接口、前端分类筛选和管理页面同步移除。
 - `V8__merge_admin_user_into_user.sql` 把 `admin_user` 合并到 `user`：`user` 增加 `role`（`ADMIN` / `READER`），允许 `email` 为空，复制后台账号后删除 `admin_user`。
 - 后台登录改为查 `user` 表 `role = 'ADMIN'` 的账号；读者注册和登录限定 `role = 'READER'`。
-- 读者账号不再有 `nickname`，展示统一使用 `username`。
+- 读者账号不再有 `nickname`，展示统一使用 `username`（2026-12-19 已通过 `V10` 重新加回 `nickname`，`username` 只用于登录，昵称用于展示）。
 - 后端 75 个测试、前端 85 个测试通过。
 
 ### 2026-12-14：Markdown 导入与图片上传（阿里云 OSS）
@@ -619,6 +619,14 @@ D:/JavaProject/blog
 - 测试：`PostEditorView.test.ts` 增加延迟响应保存/创建/发布、路由离开三选确认、浏览器后退、确认重入与并发导航保存/离开、保存和图片上传中导航、新建地址同步与 `beforeunload` 用例；新增 `AdminLayout.test.ts` 覆盖顶部导航与退出登录（关闭、放弃、存草稿、保存失败、非编辑器页面、保存/上传中退出、确认中再次退出）。
 - 验证：`blog-web` 的 `npm run typecheck` 通过；`npm test` 通过（32 个测试文件、208 个测试）；`npm run build` 通过（仅有原有的 chunk 体积提示）；`git diff --check` 无输出。
 - 文档同步更新 `docs/01-design.md` 第 7.7 节与 `docs/05-feature-checklist.md`（勾选 01、02）。
+
+### 2026-12-19：用户昵称
+
+- 新增迁移 `V10__add_user_nickname.sql`：`user` 表增加 `nickname VARCHAR(50) NOT NULL`，已有管理员和读者账号使用 `username` 回填；`username` 保持唯一且只用于登录。
+- 读者注册必须填写昵称，去首尾空白后长度 1～50、不要求唯一；读者登录响应增加 `nickname`；新增 `PUT /api/auth/nickname`（仅读者令牌可调用）修改当前读者昵称。
+- 评论接口作者展示字段由 `username` 改为 `nickname`，按评论者的当前昵称查询，修改昵称后历史评论同步显示新昵称。
+- 前端注册页新增必填昵称输入框；导航栏显示昵称，点击昵称弹窗修改并更新本地缓存；评论区显示昵称；读者本地存储改用新键 `blog.readerNickname`，不兼容旧 `blog.readerUsername`。
+- 新增后端 `NicknameApiTest`、前端 `register.test.ts`、`reader.test.ts`、`AuthView.test.ts`、`NavBar.test.ts`、`CommentSection.test.ts`，并更新登录、评论和接口测试。
 
 ## 6. 需要你决定的事项
 

@@ -56,7 +56,7 @@ export function getPost(slug: string) {
 /** 一条评论。 */
 export interface CommentItem {
   id: string
-  username: string
+  nickname: string
   content: string
   createdAt: string
 }

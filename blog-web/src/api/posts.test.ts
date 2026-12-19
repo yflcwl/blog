@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addComment, getPost, getPosts, toggleLike } from './posts'
+import { addComment, getComments, getPost, getPosts, toggleLike } from './posts'
 
 function respondWith(data: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 0, message: 'ok', data })))
@@ -53,14 +53,23 @@ describe('文章接口', () => {
   })
 
   it('发表评论时在请求头带上读者令牌', async () => {
-    const fetchMock = respondWith({ id: 'c1', username: '小明', content: '好文', createdAt: '2026-12-13T16:00:00' })
+    const fetchMock = respondWith({ id: 'c1', nickname: '小明', content: '好文', createdAt: '2026-12-13T16:00:00' })
     vi.stubGlobal('fetch', fetchMock)
 
-    await addComment('p1', '好文', 'reader-token')
+    await expect(addComment('p1', '好文', 'reader-token')).resolves.toMatchObject({ nickname: '小明' })
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.method).toBe('POST')
     const headers = init.headers as Record<string, string>
     expect(headers.Authorization).toBe('Bearer reader-token')
     expect(init.body).toBe(JSON.stringify({ content: '好文' }))
+  })
+
+  it('评论列表解析昵称字段', async () => {
+    const comments = [{ id: 'c1', nickname: '小明', content: '好文', createdAt: '2026-12-19T10:00:00' }]
+    const fetchMock = respondWith(comments)
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(getComments('p1')).resolves.toEqual(comments)
+    expect(requestedUrl(fetchMock)).toBe('/api/posts/p1/comments')
   })
 })

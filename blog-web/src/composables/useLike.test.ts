@@ -54,6 +54,7 @@ describe('点赞', () => {
     // 先让读者处于登录态
     const reader = useReaderStore()
     reader.token = 'reader-token'
+    reader.nickname = '测试读者'
     toggleLikeMock.mockResolvedValue({ liked: true, likes: 11 })
     const { like } = mountLike()
 
@@ -68,6 +69,7 @@ describe('点赞', () => {
   it('再点一次是取消点赞，并从记录中移除', async () => {
     const reader = useReaderStore()
     reader.token = 'reader-token'
+    reader.nickname = '测试读者'
     localStorage.setItem('blog.likedPostIds', JSON.stringify(['p1']))
     toggleLikeMock.mockResolvedValue({ liked: false, likes: 10 })
     const { like } = mountLike()
@@ -82,6 +84,7 @@ describe('点赞', () => {
   it('请求失败时保持原来的状态', async () => {
     const reader = useReaderStore()
     reader.token = 'reader-token'
+    reader.nickname = '测试读者'
     toggleLikeMock.mockRejectedValue(new Error('网络连接失败'))
     const { like } = mountLike()
 

@@ -44,11 +44,11 @@
         class="flex items-start gap-3 p-4 rounded-2xl bg-white/55 hover:bg-white/85 border border-white/85 hover:border-slate-200/80 transition-colors"
       >
         <el-avatar :size="30" class="shrink-0 brand-gradient">
-          {{ comment.username.slice(0, 1) }}
+          {{ comment.nickname.slice(0, 1) }}
         </el-avatar>
         <div class="min-w-0">
           <div class="flex items-baseline gap-2">
-            <span class="text-sm font-medium text-inkHeading">{{ comment.username }}</span>
+            <span class="text-sm font-medium text-inkHeading">{{ comment.nickname }}</span>
             <span class="font-mono text-xs text-inkMuted">{{ formatDate(comment.createdAt) }}</span>
           </div>
           <p class="text-sm text-inkBody mt-0.5 whitespace-pre-wrap break-words">{{ comment.content }}</p>

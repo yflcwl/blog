@@ -210,7 +210,7 @@ com.blog.service
 | tag | id、name | 标签。筛选时直接使用标签名称，所以没有地址名字段 |
 | post_tag | post_id、tag_id | 文章与标签的关联，联合主键 |
 | post_like | post_id、user_id | 点赞记录，联合唯一，用于防止重复点赞 |
-| user | id、username、email、password_hash、role、created_at | 用户账号，role 为 ADMIN 或 READER |
+| user | id、username、nickname、email、password_hash、role、created_at | 用户账号，role 为 ADMIN 或 READER；username 用于登录，nickname 用于展示 |
 | revoked_token | jti、expires_at | 已退出的令牌，过期后清理 |
 
 说明：
@@ -226,6 +226,7 @@ com.blog.service
 - 文章地址名（slug）只允许小写字母、数字和连字符，由站主填写；留空时使用文章编号。
 - 阅读时长不由站主填写，后端按正文字数计算：每分钟 300 字，不足一分钟按一分钟计。
 - 图片不存入数据库：不新增图片表，也不保存图片二进制或原文件名；文章正文直接保存 OSS 公网 URL，发布时生成的 HTML 也使用同一地址。
+- 用户名 `username` 只用于登录且唯一；昵称 `nickname` 注册时必填，用于导航栏、评论区等登录后的展示。昵称去掉首尾空白后长度 1～50，不要求唯一；登录后可通过顶部导航栏昵称弹窗修改，历史评论按用户当前昵称展示。
 
 ## 6. 接口设计
 
