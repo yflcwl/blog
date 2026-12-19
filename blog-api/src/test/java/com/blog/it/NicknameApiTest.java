@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,5 +56,54 @@ class NicknameApiTest extends IntegrationTestBase {
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM user WHERE username = 'new-reader'", Integer.class)).isZero();
+    }
+
+    @Test
+    void readerCanUpdateOwnNicknameWithTrim() throws Exception {
+        long userId = insertReader();
+
+        mockMvc.perform(put("/api/auth/nickname")
+                        .header("Authorization", "Bearer " + readerToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nickname\":\"  新昵称  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("新昵称"));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT nickname FROM user WHERE id = ?", String.class, userId)).isEqualTo("新昵称");
+    }
+
+    @Test
+    void updateNicknameValidatesInputAndRequiresReaderToken() throws Exception {
+        long userId = insertReader();
+
+        mockMvc.perform(put("/api/auth/nickname")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nickname\":\"新昵称\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(2000));
+
+        mockMvc.perform(put("/api/auth/nickname")
+                        .header("Authorization", "Bearer " + adminToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nickname\":\"新昵称\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(2003));
+
+        for (String nickname : new String[]{"   ", "a".repeat(51)}) {
+            mockMvc.perform(put("/api/auth/nickname")
+                            .header("Authorization", "Bearer " + readerToken(userId))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nickname\":\"" + nickname + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1000));
+        }
+
+        mockMvc.perform(put("/api/auth/nickname")
+                        .header("Authorization", "Bearer " + readerToken(9999L))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nickname\":\"新昵称\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(3000));
     }
 }

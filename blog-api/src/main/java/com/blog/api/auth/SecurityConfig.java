@@ -42,8 +42,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/auth/login").permitAll()
                         // 后台接口只接受 type=admin 的令牌，读者令牌不能访问
                         .requestMatchers("/api/admin/**").hasAuthority(ADMIN_AUTHORITY)
-                        // 点赞与发表评论只接受 type=reader 的令牌，由 Spring Security 统一验签
+                        // 点赞、发表评论和修改昵称只接受 type=reader 的令牌，由 Spring Security 统一验签
                         .requestMatchers(HttpMethod.POST, "/api/posts/*/like", "/api/posts/*/comments")
+                        .hasAuthority(READER_AUTHORITY)
+                        .requestMatchers(HttpMethod.PUT, "/api/auth/nickname")
                         .hasAuthority(READER_AUTHORITY)
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer

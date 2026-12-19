@@ -3,12 +3,16 @@ package com.blog.api.auth;
 import com.blog.common.ApiResponse;
 import com.blog.data.entity.User;
 import com.blog.service.account.AdminAuthService;
+import com.blog.service.account.ProfileService;
 import com.blog.service.account.RegisterService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,11 +26,14 @@ public class RegisterController {
 
     private final RegisterService registerService;
     private final AdminAuthService authService;
+    private final ProfileService profileService;
     private final TokenService tokenService;
 
-    public RegisterController(RegisterService registerService, AdminAuthService authService, TokenService tokenService) {
+    public RegisterController(RegisterService registerService, AdminAuthService authService,
+                              ProfileService profileService, TokenService tokenService) {
         this.registerService = registerService;
         this.authService = authService;
+        this.profileService = profileService;
         this.tokenService = tokenService;
     }
 
@@ -53,6 +60,14 @@ public class RegisterController {
         return ApiResponse.ok(new LoginResponse(token, user.getUsername(), user.getEmail(), user.getNickname()));
     }
 
+    /** 修改当前读者昵称。 */
+    @PutMapping("/nickname")
+    public ApiResponse<NicknameResponse> updateNickname(@AuthenticationPrincipal Jwt jwt,
+                                                       @Valid @RequestBody NicknameRequest request) {
+        String nickname = profileService.updateNickname(Long.valueOf(jwt.getSubject()), request.nickname());
+        return ApiResponse.ok(new NicknameResponse(nickname));
+    }
+
     public record SendCodeRequest(
             @NotBlank(message = "请输入邮箱") @Email(message = "邮箱格式不正确") String email) {
     }
@@ -71,5 +86,13 @@ public class RegisterController {
     }
 
     public record LoginResponse(String token, String username, String email, String nickname) {
+    }
+
+    public record NicknameRequest(
+            @NotBlank(message = "请输入昵称")
+            @Size(max = 50, message = "昵称长度不能超过 50 个字符") String nickname) {
+    }
+
+    public record NicknameResponse(String nickname) {
     }
 }
