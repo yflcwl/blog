@@ -50,7 +50,7 @@ public abstract class IntegrationTestBase {
 
     @BeforeEach
     void clearTablesAndInsertAdmin() {
-        for (String table : new String[]{"comment", "post_like", "post_tag", "post_draft", "post", "tag", "user"}) {
+        for (String table : new String[]{"series_post", "series", "comment", "post_like", "post_tag", "post_draft", "post", "tag", "user"}) {
             jdbcTemplate.update("DELETE FROM " + table);
         }
         jdbcTemplate.update("DELETE FROM user WHERE username = 'test-admin'");

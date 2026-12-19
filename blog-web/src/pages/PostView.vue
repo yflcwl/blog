@@ -5,7 +5,7 @@
     empty-text="文章不存在"
     @retry="article.reload()"
   />
-  <PostArticle v-else-if="post" :key="post.slug" :post="post" @return="returnToList" />
+  <PostArticle v-else-if="post" :key="post.slug" :post="post" :series-slug="seriesSlug" @return="returnToList" />
 </template>
 
 <script setup lang="ts">
@@ -16,6 +16,7 @@ import LoadState from '../components/LoadState.vue'
 import PostArticle from '../components/PostArticle.vue'
 import { useFetch } from '../composables/useFetch'
 import { listReturnTarget } from '../router/navState'
+import { queryString } from '../router/query'
 import { lastListRoute } from '../stores/navigation'
 import { useSiteStore } from '../stores/site'
 import { pageTitle } from '../utils/pageTitle'
@@ -25,6 +26,7 @@ const router = useRouter()
 const site = useSiteStore()
 
 const slug = computed(() => String(route.params.slug))
+const seriesSlug = computed(() => queryString(route.query.series) || null)
 const article = useFetch(slug, () => getPost(slug.value))
 
 /** 地址变化后、新文章加载完成之前，上一次的结果还在，不能把它当作当前文章。 */

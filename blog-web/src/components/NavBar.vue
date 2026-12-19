@@ -13,7 +13,7 @@ const reader = useReaderStore()
 const route = useRoute()
 const { open } = useSearchModal()
 
-const NAV_LABELS = { home: '首页', archive: '归档', tags: '标签', about: '关于' } as const
+const NAV_LABELS = { home: '首页', archive: '归档', tags: '标签', series: '专栏', about: '关于' } as const
 
 const current = computed(() => activeNav(route, lastListRoute.value))
 

@@ -59,7 +59,13 @@
           </el-button>
         </div>
 
-        <nav v-if="newer || older" class="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <SeriesNavigation
+          :series-slug="seriesSlug"
+          :post-id="post.id"
+          @valid-change="seriesNavValid = $event"
+        />
+
+        <nav v-if="!seriesNavValid && (newer || older)" class="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <RouterLink
             v-if="newer"
             :to="{ name: 'post', params: { slug: newer.slug } }"
@@ -112,6 +118,7 @@ import type { PostDetail } from '../api/posts'
 import TableOfContents from '../components/TableOfContents.vue'
 import PageArrow from './PageArrow.vue'
 import CommentSection from '../components/CommentSection.vue'
+import SeriesNavigation from './SeriesNavigation.vue'
 import { useCodeBlocks } from '../composables/useCodeBlocks'
 import { useLike } from '../composables/useLike'
 import { readHeadings, useScrollSpy, type Heading } from '../composables/useScrollSpy'
@@ -119,6 +126,7 @@ import { formatDate } from '../utils/formatDate'
 
 const props = defineProps<{
   post: PostDetail
+  seriesSlug?: string | null
 }>()
 
 defineEmits<{
@@ -159,4 +167,5 @@ const like = useLike(
 // 接口中 prev 是发布时间更早的一篇，next 是更晚的一篇。列表从新到旧排列，“上一篇”指列表中排在上面的一篇。
 const newer = computed(() => props.post.next)
 const older = computed(() => props.post.prev)
+const seriesNavValid = ref(false)
 </script>

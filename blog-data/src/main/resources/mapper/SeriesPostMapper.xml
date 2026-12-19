@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.data.mapper.SeriesPostMapper">
+
+    <select id="countBySeriesIds" resultType="com.blog.data.projection.SeriesCount">
+        SELECT sp.series_id AS seriesId, COUNT(*) AS count
+        FROM series_post sp
+        WHERE sp.series_id IN
+        <foreach collection="seriesIds" item="seriesId" open="(" separator="," close=")">
+            #{seriesId}
+        </foreach>
+        GROUP BY sp.series_id
+    </select>
+
+    <select id="countReadableBySeriesIds" resultType="com.blog.data.projection.SeriesCount">
+        SELECT sp.series_id AS seriesId, COUNT(*) AS count
+        FROM series_post sp
+        JOIN post p ON p.id = sp.post_id AND p.published_at IS NOT NULL AND p.deleted = 0
+        WHERE sp.series_id IN
+        <foreach collection="seriesIds" item="seriesId" open="(" separator="," close=")">
+            #{seriesId}
+        </foreach>
+        GROUP BY sp.series_id
+    </select>
+
+    <select id="selectPublicChapters" resultType="com.blog.data.entity.Post">
+        SELECT p.id, p.slug, p.title
+        FROM series_post sp
+        JOIN post p ON p.id = sp.post_id
+        WHERE sp.series_id = #{seriesId}
+          AND p.published_at IS NOT NULL
+          AND p.deleted = 0
+        ORDER BY sp.position ASC, sp.post_id ASC
+    </select>
+
+    <!-- 不走 MyBatis-Plus 的逻辑删除过滤，保留 deleted 标记供后台区分 DELETED 与 MISSING -->
+    <select id="selectPostsByIdsIncludingDeleted" resultType="com.blog.data.entity.Post">
+        SELECT p.id, p.slug, p.title, p.excerpt, p.content_md, p.featured, p.published_at, p.deleted
+        FROM post p
+        WHERE p.id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">
+            #{postId}
+        </foreach>
+    </select>
+</mapper>

@@ -235,3 +235,45 @@ curl -s -X DELETE http://localhost:8080/api/admin/tags/标签编号 \
 | 403 | 2003（`FORBIDDEN`） | 读者令牌访问后台接口：`没有权限` |
 | 404 | 3000（`NOT_FOUND`） | 标签不存在或编号格式非法：`标签不存在` |
 | 409 | 4000（`CONFLICT`） | 新建或改名重名：`标签已存在` |
+
+## 8. 知识专栏
+
+专栏用于把已发布文章按学习顺序编排，不复制正文，同一篇文章可以出现在多个专栏中；原标签和文章地址不变。
+
+### 8.1 公开接口
+
+```bash
+curl -s http://localhost:8080/api/series
+curl -s http://localhost:8080/api/series/java-concurrency
+```
+
+- `GET /api/series` 返回公开且可读章节数大于 0 的专栏摘要数组，按 `sort_order ASC, id ASC` 排序：`{ "id": "…", "name": "Java 并发", "slug": "java-concurrency", "intro": "…", "chapterCount": 2 }`。
+- `GET /api/series/{slug}` 返回 `{ "name", "slug", "intro", "chapterCount", "chapters": [{ "id", "slug", "title" }] }`；章节只包含已发布且未逻辑删除的文章，按专栏编排顺序返回，标题和地址名只读发布版本。
+- 隐藏、不存在或没有可读章节的专栏返回 HTTP 404、业务错误码 3000，`message` 为 `专栏不存在`。
+
+### 8.2 后台接口
+
+以下接口均需后台管理员令牌（读者令牌返回 403）。
+
+```bash
+# 分页列表，包含隐藏专栏
+curl -s "http://localhost:8080/api/admin/series?page=1&size=10" -H "Authorization: Bearer $TOKEN"
+
+# 编辑回填
+curl -s http://localhost:8080/api/admin/series/专栏编号 -H "Authorization: Bearer $TOKEN"
+
+# 新建（默认隐藏）
+curl -s -X POST http://localhost:8080/api/admin/series \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Java 并发","slug":"java-concurrency","intro":"按顺序理解并发基础","visible":false,"sortOrder":10,"postIds":["103","101","102"]}'
+
+# 全量更新；postIds 为 null 时保留现有章节（用于隐藏而不覆盖章节）
+curl -s -X PUT http://localhost:8080/api/admin/series/专栏编号 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Java 并发","slug":"java-concurrency","intro":"按顺序理解并发基础","visible":true,"sortOrder":10,"postIds":["103","101","102"]}'
+```
+
+- `GET /api/admin/series` 返回 `PageResult`，每项包含 `id`、`name`、`slug`、`intro`、`visible`、`sortOrder`、`chapterCount`（总关联数）和 `readableCount`（当前可读数），按 `sort_order ASC, id ASC` 排序。
+- `GET /api/admin/series/{id}` 返回 `{ "id", "name", "slug", "intro", "visible", "sortOrder", "postIds": [...], "chapters": [{ "id", "title", "slug", "state", "readable" }] }`。`chapters` 与 `postIds` 均按章节顺序排列；`state` 为 `UNPUBLISHED`、`PUBLISHED`、`PUBLISHED_WITH_CHANGES`、`DELETED`（逻辑删除）或 `MISSING`（文章记录不存在）；失效章节 `readable` 为 `false`，标题规则与后台文章列表一致。
+- `POST /api/admin/series` 返回 `{ "id": "…" }`，省略 `visible` 时默认隐藏；创建后 `slug` 固定不可修改。`PUT /api/admin/series/{id}` 返回 `data: null`；`postIds` 为 `null` 时保留现有章节，传入数组时按数组顺序整体替换。`visible=true` 时至少需要一章已发布可读文章；空隐藏专栏允许保存。新加入不存在或已逻辑删除文章、重复章节 ID、非法 slug 或重复 slug 会被拒绝；历史已关联但后来失效的文章允许保留或移出。
+- 校验错误：`name`、`slug` 去首尾空白后必填，`name` 最长 100 字，`slug` 最长 120 字且仅允许小写字母、数字和单连字符分段，`intro` 最长 500 字；参数错误返回 400/1000，重复 `slug` 返回 409/4000（`专栏地址名已存在`），专栏不存在返回 404/3000（`专栏不存在`）。

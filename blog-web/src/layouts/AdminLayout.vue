@@ -32,6 +32,17 @@
             >
               标签
             </RouterLink>
+            <RouterLink
+              to="/admin/series"
+              class="action action-sm"
+              :class="
+                isActive('admin-series')
+                  ? 'action-primary'
+                  : 'action-quiet'
+              "
+            >
+              专栏
+            </RouterLink>
           </nav>
         </div>
 

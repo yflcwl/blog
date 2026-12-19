@@ -1,5 +1,5 @@
-/** 顶部导航中的四个页面。 */
-export const LIST_ROUTES = ['home', 'archive', 'tags', 'about'] as const
+/** 顶部导航中的页面。 */
+export const LIST_ROUTES = ['home', 'archive', 'tags', 'series', 'about'] as const
 
 export type NavName = (typeof LIST_ROUTES)[number]
 

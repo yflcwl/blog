@@ -3,11 +3,14 @@ import AboutView from '../pages/AboutView.vue'
 import ArchiveView from '../pages/ArchiveView.vue'
 import HomeView from '../pages/HomeView.vue'
 import PostView from '../pages/PostView.vue'
+import SeriesView from '../pages/SeriesView.vue'
+import SeriesDetailView from '../pages/SeriesDetailView.vue'
 import TagsView from '../pages/TagsView.vue'
 import AuthView from '../pages/AuthView.vue'
 import LoginView from '../pages/admin/LoginView.vue'
 import AdminPostEditorView from '../pages/admin/PostEditorView.vue'
 import AdminPostsView from '../pages/admin/AdminPostsView.vue'
+import AdminSeriesView from '../pages/admin/AdminSeriesView.vue'
 import AdminTagsView from '../pages/admin/AdminTagsView.vue'
 import NotFoundView from '../pages/NotFoundView.vue'
 import { isNavName } from './navState'
@@ -27,6 +30,8 @@ const routes = [
   { path: '/', name: 'home', component: HomeView, meta: { title: '', admin: false } },
   { path: '/archive', name: 'archive', component: ArchiveView, meta: { title: '归档', admin: false } },
   { path: '/tags', name: 'tags', component: TagsView, meta: { title: '标签', admin: false } },
+  { path: '/series', name: 'series', component: SeriesView, meta: { title: '专栏', admin: false } },
+  { path: '/series/:slug', name: 'series-detail', component: SeriesDetailView, meta: { title: '专栏', admin: false } },
   { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', admin: false } },
   { path: '/posts/:slug', name: 'post', component: PostView, meta: { title: '', admin: false } },
   { path: '/login', name: 'login', component: AuthView, meta: { title: '登录', admin: false } },
@@ -42,6 +47,7 @@ const routes = [
     meta: { title: '新建文章', admin: true },
   },
   { path: '/admin/tags', name: 'admin-tags', component: AdminTagsView, meta: { title: '标签', admin: true } },
+  { path: '/admin/series', name: 'admin-series', component: AdminSeriesView, meta: { title: '专栏', admin: true } },
   {
     path: '/admin/posts/:id/edit',
     name: 'admin-post-edit',
