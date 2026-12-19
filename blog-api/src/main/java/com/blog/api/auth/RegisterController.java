@@ -40,17 +40,17 @@ public class RegisterController {
     /** 校验验证码并完成注册。 */
     @PostMapping("/register")
     public ApiResponse<Void> register(@Valid @RequestBody RegisterRequest request) {
-        registerService.register(request.username(), request.email(), request.code(), request.password());
+        registerService.register(request.username(), request.nickname(), request.email(), request.code(), request.password());
         return ApiResponse.ok(null);
     }
 
-    /** 读者登录：用户名或邮箱加密码，成功返回令牌和用户名。 */
+    /** 读者登录：用户名或邮箱加密码，成功返回令牌和昵称。 */
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         User user = authService.loginReader(request.account(), request.password());
         String token = tokenService.issue(String.valueOf(user.getId()),
                 Map.of(TokenService.CLAIM_TYPE, TokenService.TYPE_READER));
-        return ApiResponse.ok(new LoginResponse(token, user.getUsername(), user.getEmail()));
+        return ApiResponse.ok(new LoginResponse(token, user.getUsername(), user.getEmail(), user.getNickname()));
     }
 
     public record SendCodeRequest(
@@ -59,6 +59,7 @@ public class RegisterController {
 
     public record RegisterRequest(
             @NotBlank(message = "请输入用户名") @Size(min = 2, max = 50, message = "用户名长度需在 2 到 50 位之间") String username,
+            @NotBlank(message = "请输入昵称") @Size(max = 50, message = "昵称长度不能超过 50 个字符") String nickname,
             @NotBlank(message = "请输入邮箱") @Email(message = "邮箱格式不正确") String email,
             @NotBlank(message = "请输入验证码") String code,
             @NotBlank(message = "请输入密码") @Size(min = 6, max = 72, message = "密码长度需在 6 到 72 位之间") String password) {
@@ -69,6 +70,6 @@ public class RegisterController {
             @NotBlank(message = "请输入密码") String password) {
     }
 
-    public record LoginResponse(String token, String username, String email) {
+    public record LoginResponse(String token, String username, String email, String nickname) {
     }
 }

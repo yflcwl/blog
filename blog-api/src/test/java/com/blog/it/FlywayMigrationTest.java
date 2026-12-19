@@ -23,5 +23,12 @@ class FlywayMigrationTest extends IntegrationTestBase {
                 "post", "post_draft", "tag", "post_tag", "post_like",
                 "user", "email_code", "comment", "revoked_token");
         assertThat(tables).doesNotContain("admin_user");
+
+        Integer nicknameColumns = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = DATABASE() AND table_name = 'user'
+                  AND column_name = 'nickname' AND is_nullable = 'NO'
+                """, Integer.class);
+        assertThat(nicknameColumns).isEqualTo(1);
     }
 }

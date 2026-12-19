@@ -55,20 +55,20 @@ public abstract class IntegrationTestBase {
         }
         jdbcTemplate.update("DELETE FROM user WHERE username = 'test-admin'");
         jdbcTemplate.update("""
-                        INSERT INTO user (id, username, email, password_hash, role, created_at)
-                        VALUES (?, ?, NULL, ?, 'ADMIN', ?)
+                        INSERT INTO user (id, username, nickname, email, password_hash, role, created_at)
+                        VALUES (?, ?, ?, NULL, ?, 'ADMIN', ?)
                         """,
-                9001L, "test-admin", passwordEncoder.encode("test-password"), java.time.LocalDateTime.now());
+                9001L, "test-admin", "测试管理员", passwordEncoder.encode("test-password"), java.time.LocalDateTime.now());
     }
 
     /** 插入一个固定的读者账号，并返回其编号。点赞、评论等需要登录的测试用。 */
     long insertReader() {
         jdbcTemplate.update("DELETE FROM user WHERE email = 'reader@test.com'");
         jdbcTemplate.update("""
-                        INSERT INTO user (id, username, email, password_hash, role, created_at)
-                        VALUES (?, ?, ?, ?, 'READER', ?)
+                        INSERT INTO user (id, username, nickname, email, password_hash, role, created_at)
+                        VALUES (?, ?, ?, ?, ?, 'READER', ?)
                         """,
-                8001L, "test-reader", "reader@test.com", passwordEncoder.encode("reader-password"),
+                8001L, "test-reader", "测试读者", "reader@test.com", passwordEncoder.encode("reader-password"),
                 java.time.LocalDateTime.now());
         return 8001L;
     }

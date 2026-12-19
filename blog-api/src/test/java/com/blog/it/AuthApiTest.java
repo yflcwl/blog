@@ -52,10 +52,10 @@ class AuthApiTest extends IntegrationTestBase {
     @Test
     void fiveFailuresLockTheAccountEvenWithCorrectPassword() throws Exception {
         jdbcTemplate.update("""
-                        INSERT INTO user (id, username, email, password_hash, role, created_at)
-                        VALUES (?, ?, NULL, ?, 'ADMIN', ?)
+                        INSERT INTO user (id, username, nickname, email, password_hash, role, created_at)
+                        VALUES (?, ?, ?, NULL, ?, 'ADMIN', ?)
                         """,
-                1L, "lock-admin", passwordEncoder.encode("lock-password"), java.time.LocalDateTime.now());
+                1L, "lock-admin", "锁定管理员", passwordEncoder.encode("lock-password"), java.time.LocalDateTime.now());
         String correctBody = "{\"username\":\"lock-admin\",\"password\":\"lock-password\"}";
         String wrongBody = "{\"username\":\"lock-admin\",\"password\":\"wrong\"}";
 
@@ -127,12 +127,14 @@ class AuthApiTest extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"account\":\"test-reader\",\"password\":\"reader-password\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.username").value("test-reader"));
+                .andExpect(jsonPath("$.data.username").value("test-reader"))
+                .andExpect(jsonPath("$.data.nickname").value("测试读者"));
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"account\":\"reader@test.com\",\"password\":\"reader-password\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.username").value("test-reader"));
+                .andExpect(jsonPath("$.data.username").value("test-reader"))
+                .andExpect(jsonPath("$.data.nickname").value("测试读者"));
     }
 
     private ResultActions login(String body) throws Exception {

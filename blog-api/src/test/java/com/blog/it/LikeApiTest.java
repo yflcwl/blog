@@ -43,8 +43,8 @@ class LikeApiTest extends IntegrationTestBase {
         Post post = TestData.post(postMapper, postTagMapper, "liked", true);
         long first = insertReader();
         long second = 8002L;
-        jdbcTemplate.update("INSERT INTO user (id, username, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
-                second, "test-reader-2", "reader2@test.com", passwordEncoder.encode("reader-password"), java.time.LocalDateTime.now());
+        jdbcTemplate.update("INSERT INTO user (id, username, nickname, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                second, "test-reader-2", "测试读者二", "reader2@test.com", passwordEncoder.encode("reader-password"), java.time.LocalDateTime.now());
 
         like(post, first).andExpect(status().isOk());
         like(post, second)

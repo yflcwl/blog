@@ -67,7 +67,8 @@ public class RegisterService {
 
     /** 校验验证码并创建账号。 */
     @Transactional
-    public void register(String username, String email, String code, String password) {
+    public void register(String username, String nickname, String email, String code, String password) {
+        String normalizedNickname = Nicknames.normalize(nickname);
         if (userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUsername, username)) > 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "该用户名已被使用");
         }
@@ -83,6 +84,7 @@ public class RegisterService {
         }
         User user = new User();
         user.setUsername(username);
+        user.setNickname(normalizedNickname);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setRole(UserRole.READER.name());
