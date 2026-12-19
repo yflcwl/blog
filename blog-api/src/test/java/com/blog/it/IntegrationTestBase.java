@@ -50,7 +50,7 @@ public abstract class IntegrationTestBase {
 
     @BeforeEach
     void clearTablesAndInsertAdmin() {
-        for (String table : new String[]{"post_view_dedupe", "post_view_daily", "series_post", "series", "comment", "post_like", "post_tag", "post_draft", "post", "tag", "user"}) {
+        for (String table : new String[]{"post_favorite", "post_view_dedupe", "post_view_daily", "series_post", "series", "comment", "post_like", "post_tag", "post_draft", "post", "tag", "user"}) {
             Integer exists = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?",
                     Integer.class, table);

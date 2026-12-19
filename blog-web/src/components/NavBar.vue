@@ -7,6 +7,7 @@ import { useSearchModal } from '../composables/useSearchModal'
 import { useReaderStore } from '../stores/reader'
 import { lastListRoute } from '../stores/navigation'
 import { activeNav, LIST_ROUTES } from '../router/navState'
+import { projects } from '../data/projects'
 
 const site = useSiteStore()
 const reader = useReaderStore()
@@ -16,6 +17,7 @@ const { open } = useSearchModal()
 const NAV_LABELS = { home: '首页', archive: '归档', tags: '标签', series: '专栏', about: '关于' } as const
 
 const current = computed(() => activeNav(route, lastListRoute.value))
+const hasProjects = projects.length > 0
 
 const nicknameDialogVisible = ref(false)
 const nicknameInput = ref('')
@@ -64,6 +66,14 @@ async function saveNickname() {
         >
           {{ NAV_LABELS[name] }}
         </RouterLink>
+        <RouterLink
+          v-if="hasProjects"
+          to="/projects"
+          class="nav-item"
+          :class="{ active: route.name === 'projects' }"
+        >
+          项目
+        </RouterLink>
       </nav>
 
       <div class="flex items-center gap-2 sm:gap-5 sm:ml-7 shrink-0">
@@ -89,6 +99,10 @@ async function saveNickname() {
           >
             {{ reader.nickname || '读者' }}
           </button>
+          <RouterLink :to="{ name: 'me' }" class="action login-button" data-profile-link>
+            <span class="hidden sm:inline">个人中心</span>
+            <span class="sm:hidden">我的</span>
+          </RouterLink>
           <button type="button" class="action login-button" @click="reader.logout()">退出</button>
         </template>
         <RouterLink v-else :to="{ name: 'login', query: { redirect: route.fullPath } }" class="action login-button">

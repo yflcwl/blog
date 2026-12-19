@@ -339,3 +339,22 @@ curl -s http://localhost:8080/api/admin/dashboard -H "Authorization: Bearer $TOK
 
 - 站点根地址来自配置 `blog.distribution.base-url`（环境变量 `BLOG_SITE_BASE_URL`），不会读取请求 Host；未配置时以上端点返回 503。`/rss.xml` 输出 RSS 2.0，最近 20 篇公开文章按发布时间倒序，包含标题、摘要、绝对链接、稳定 GUID 与发布时间；`/sitemap.xml` 输出标准 `urlset`，包含 `/`、`/archive`、`/tags`、`/series`、`/about` 及全部公开文章规范链接，排除登录、后台、查询参数、草稿和已删除文章；`/robots.txt` 返回纯文本并引用站点地图。
 - 文章分享页读取构建后的 `index.html` 模板（配置 `blog.distribution.template`，Compose 默认为 `/app/web-template/index.html`），保留 Vue 挂载节点与带哈希资源，注入唯一 `title`、`description`、`canonical`、`og:title`、`og:description`、`og:url`；只读发布版本，不存在/未发布/已删除返回 404，标题摘要按 HTML 上下文转义，canonical/og:url 为 `{baseUrl}/posts/{slug}` 并忽略查询参数。站内 SPA 切换时更新或清理上述元数据，避免残留上一篇文章信息。
+
+## 12. 读者收藏与个人中心
+
+所有接口都需要读者令牌（未登录 401/2000，管理员令牌 403/2003），用户身份取自令牌 subject，不接受请求中传入的用户编号；个人响应带 `Cache-Control: private, no-store` 和 `Vary: Authorization`。
+
+```bash
+# 查询当前读者对公开文章的收藏状态
+curl -s http://localhost:8080/api/me/favorites/文章编号 -H "Authorization: Bearer $READER_TOKEN"
+
+# 收藏（幂等）与取消收藏（幂等）
+curl -s -X PUT http://localhost:8080/api/me/favorites/文章编号 -H "Authorization: Bearer $READER_TOKEN"
+curl -s -X DELETE http://localhost:8080/api/me/favorites/文章编号 -H "Authorization: Bearer $READER_TOKEN"
+
+# 我的收藏分页（只列当前仍公开可读的文章）
+curl -s "http://localhost:8080/api/me/favorites?page=1&size=10" -H "Authorization: Bearer $READER_TOKEN"
+```
+
+- `GET /api/me/favorites/{postId}` 返回 `data: {"favorited":true|false}`；`PUT` 返回 `{"favorited":true}`，重复调用不产生第二条记录且不更新原收藏时间；`DELETE` 返回 `{"favorited":false}`，重复调用幂等且不影响其他读者，对已失效文章可清理当前读者的关联。
+- `GET`/`PUT` 只对已发布且未逻辑删除的文章生效，不存在/未发布/已删除返回 404/3000（`文章不存在`）；`GET /api/me/favorites` 先过滤不可读文章再分页与计数，按收藏时间倒序、文章编号倒序稳定排序，返回 `PageResult<PostSummary>`，字段与公开文章列表一致（发布版标题、摘要、地址、标签），不改变文章点赞数。

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.data.mapper.PostFavoriteMapper">
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO post_favorite (user_id, post_id, created_at)
+        VALUES (#{userId}, #{postId}, #{createdAt})
+    </insert>
+
+    <!-- 先过滤当前公开可读的文章再分页计数；只取摘要所需列，不拉取正文大字段 -->
+    <select id="selectFavoritePage" resultType="com.blog.data.entity.Post">
+        SELECT p.id, p.slug, p.title, p.excerpt, p.content_md, p.likes, p.featured, p.published_at
+        FROM post_favorite pf
+        INNER JOIN post p ON p.id = pf.post_id
+        WHERE pf.user_id = #{userId}
+          AND p.published_at IS NOT NULL
+          AND p.deleted = 0
+        ORDER BY pf.created_at DESC, pf.post_id DESC
+    </select>
+</mapper>

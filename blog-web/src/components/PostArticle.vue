@@ -40,7 +40,7 @@
 
         <div class="prose-glacier pt-4" v-html="post.contentHtml"></div>
 
-        <div class="mt-12 pt-8 border-t border-slate-200/70 flex flex-col items-center gap-2.5">
+        <div class="mt-12 pt-8 border-t border-slate-200/70 flex flex-wrap items-center justify-center gap-2.5">
           <el-button
             :type="like.liked.value ? 'primary' : 'default'"
             size="large"
@@ -57,6 +57,7 @@
               {{ like.likes.value }}
             </span>
           </el-button>
+          <FavoriteButton :post-id="post.id" />
         </div>
 
         <SeriesNavigation
@@ -118,6 +119,7 @@ import type { PostDetail } from '../api/posts'
 import TableOfContents from '../components/TableOfContents.vue'
 import PageArrow from './PageArrow.vue'
 import CommentSection from '../components/CommentSection.vue'
+import FavoriteButton from './FavoriteButton.vue'
 import SeriesNavigation from './SeriesNavigation.vue'
 import { useCodeBlocks } from '../composables/useCodeBlocks'
 import { useLike } from '../composables/useLike'

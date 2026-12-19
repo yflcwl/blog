@@ -5,6 +5,8 @@ import HomeView from '../pages/HomeView.vue'
 import PostView from '../pages/PostView.vue'
 import SeriesView from '../pages/SeriesView.vue'
 import SeriesDetailView from '../pages/SeriesDetailView.vue'
+import ProjectsView from '../pages/ProjectsView.vue'
+import MeView from '../pages/MeView.vue'
 import TagsView from '../pages/TagsView.vue'
 import AuthView from '../pages/AuthView.vue'
 import LoginView from '../pages/admin/LoginView.vue'
@@ -17,7 +19,9 @@ import AdminDashboardView from '../pages/admin/AdminDashboardView.vue'
 import NotFoundView from '../pages/NotFoundView.vue'
 import { isNavName } from './navState'
 import { lastListRoute } from '../stores/navigation'
+import { projects } from '../data/projects'
 import { useAuthStore } from '../stores/auth'
+import { useReaderStore } from '../stores/reader'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -36,6 +40,10 @@ const routes = [
   { path: '/series/:slug', name: 'series-detail', component: SeriesDetailView, meta: { title: '专栏', admin: false } },
   { path: '/about', name: 'about', component: AboutView, meta: { title: '关于', admin: false } },
   { path: '/posts/:slug', name: 'post', component: PostView, meta: { title: '', admin: false } },
+  ...(projects.length > 0
+    ? [{ path: '/projects', name: 'projects', component: ProjectsView, meta: { title: '项目', admin: false } }]
+    : []),
+  { path: '/me', name: 'me', component: MeView, meta: { title: '个人中心', admin: false } },
   { path: '/login', name: 'login', component: AuthView, meta: { title: '登录', admin: false } },
   { path: '/register', name: 'register', component: AuthView, meta: { title: '注册', admin: false } },
   { path: '/admin/login', name: 'admin-login', component: LoginView, meta: { title: '登录', admin: true } },
@@ -79,6 +87,9 @@ router.beforeEach((to) => {
   }
   if (to.meta.admin && !auth.isLoggedIn) {
     return { name: 'admin-login', query: { redirect: to.fullPath } }
+  }
+  if (to.name === 'me' && !useReaderStore().isLoggedIn) {
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
   return true
 })

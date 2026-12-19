@@ -50,6 +50,9 @@ public class SecurityConfig {
                         .hasAuthority(READER_AUTHORITY)
                         .requestMatchers(HttpMethod.PUT, "/api/auth/nickname")
                         .hasAuthority(READER_AUTHORITY)
+                        // 个人中心与收藏接口只接受读者令牌
+                        .requestMatchers("/api/me/**")
+                        .hasAuthority(READER_AUTHORITY)
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.decoder(tokenService.decoder())
