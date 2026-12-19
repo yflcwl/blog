@@ -44,8 +44,47 @@ button {
   cursor: pointer;
 }
 
-.el-dialog {
-  --el-dialog-border-radius: 16px;
+.el-dialog, .el-message-box {
+  --el-dialog-border-radius: 20px;
+  --el-messagebox-border-radius: 20px;
+  border: 1px solid #fff;
+  background: linear-gradient(#f6faff, white 160px);
+  box-shadow: 0 24px 72px -18px #183f8040;
+}
+
+.auth-panel {
+  max-width: 416px;
+  border-radius: 24px;
+  border: 1px solid white;
+  background: #ffffffc9;
+  backdrop-filter: blur(24px);
+  box-shadow: 0 22px 70px -25px #2357a94d, 0 0 0 1px #93baff30;
+}
+.auth-panel .el-input__wrapper, .auth-panel .el-button {
+  min-height: 44px;
+}
+.auth-panel .el-input__prefix { color: #7391bb; }
+.auth-panel .is-focus .el-input__prefix { color: var(--color-primary); }
+.auth-panel .el-form-item__label { color: #314967; font-weight: 500; }
+.auth-panel .el-button--primary { margin-top: 6px; }
+
+:where(.action, .el-button) { position: relative; }
+.action, .el-button {
+  overflow: hidden;
+  isolation: isolate;
+}
+.button-ripple {
+  position: absolute;
+  pointer-events: none;
+  color: #317fff;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 10%, currentColor 94%, transparent);
+  border: 2px solid currentColor;
+  margin: 0 !important;
+}
+:is(.action-primary, .el-button--primary, .el-button--danger:not(.is-text)) .button-ripple {
+  color: white;
 }
 
 .el-overlay {
@@ -54,15 +93,19 @@ button {
   background-color: rgba(15, 23, 42, 0.18) !important;
 }
 
-.el-input__wrapper,
-.el-textarea__inner {
-  border-radius: 8px !important;
+.el-input, .el-textarea, .el-select {
+  --el-border-color: #cedef2;
+  --el-border-color-hover: #8bb3f6;
+  --el-text-color-placeholder: #8699b3;
+}
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner {
+  border-radius: 11px !important;
   transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease !important;
 }
 
-.el-input__wrapper.is-focus,
+.el-input__wrapper.is-focus, .el-select__wrapper.is-focused,
 .el-textarea__inner:focus {
-  box-shadow: 0 0 0 1px var(--color-primary) inset, 0 0 0 3px rgba(36, 94, 219, 0.12) !important;
+  box-shadow: 0 0 0 1px var(--color-primary) inset, 0 0 0 4px #387cff19;
 }
 
 /* 原生按钮、按钮式链接和 Element Plus 共用尺寸与交互。 */

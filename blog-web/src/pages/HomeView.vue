@@ -1,14 +1,8 @@
 <template>
-  <div class="view-enter">
-    <HeroGlassTerminal
-      v-if="page === 1"
-      :title="heroTitle"
-      :intro="site.site.intro"
-      :posts="posts"
-      @scroll-posts="scrollToPosts"
-    />
+  <div ref="home">
+    <HomeHero v-if="page === 1" :title="heroTitle" :intro="site.site.intro" />
 
-    <section id="latest-posts" ref="postsSectionRef" class="scroll-mt-24">
+    <section id="latest-posts">
       <div class="flex items-center justify-between gap-3 pb-5 border-b border-slate-200">
         <div class="flex items-baseline gap-3">
           <h2 class="section-title text-xl font-semibold text-inkHeading">最新文章</h2>
@@ -41,10 +35,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { reveal } from '../utils/motion'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getPosts } from '../api/posts'
-import HeroGlassTerminal from '../components/hero/HeroGlassTerminal.vue'
+import HomeHero from '../components/hero/HomeHero.vue'
 import LoadState from '../components/LoadState.vue'
 import Pagination from '../components/Pagination.vue'
 import PostCard from '../components/PostCard.vue'
@@ -54,7 +49,6 @@ import { useSiteStore } from '../stores/site'
 
 const route = useRoute()
 const site = useSiteStore()
-const postsSectionRef = ref<HTMLElement | null>(null)
 
 const page = computed(() => pageNumber(route.query.page))
 
@@ -67,7 +61,24 @@ const heroTitle = computed(() => site.site.tagline.trim() || site.site.name.trim
 
 const posts = computed(() => list.data.value?.list ?? [])
 
-function scrollToPosts() {
-  postsSectionRef.value?.scrollIntoView()
-}
+const home = ref<HTMLElement>()
+const returning = document.documentElement.classList.contains('article-transition')
+let stopIntro: (() => void) | undefined
+let listStart = 0
+onMounted(() => {
+  if (!home.value || returning) return
+  const items = home.value.querySelectorAll<HTMLElement>(
+    '.hero h1:has(> span) > *, .hero h1:not(:has(> span)), .hero p, #latest-posts > :first-child',
+  )
+  stopIntro = reveal(Array.from(items))
+  listStart = performance.now() + items.length * 65
+})
+onBeforeUnmount(() => stopIntro?.())
+
+watch(posts, (_, previous, cleanup) => {
+  if (!home.value || (returning && !previous.length)) return
+  const cards = home.value.querySelectorAll<HTMLElement>('.post-link')
+  const stop = reveal(Array.from(cards).slice(0, 5), Math.max(0, listStart - performance.now()))
+  if (stop) cleanup(stop)
+}, { flush: 'post' })
 </script>

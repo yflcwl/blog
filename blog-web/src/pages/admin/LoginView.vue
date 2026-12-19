@@ -1,6 +1,6 @@
 <template>
   <div class="w-full max-w-sm">
-    <div class="glass-panel rounded-2xl w-full p-8 sm:p-10 view-enter">
+    <div class="auth-panel w-full p-8 sm:p-10 view-enter">
       <div class="flex justify-center mb-3">
         <img src="../../assets/mark.svg" width="30" height="25" alt="" />
       </div>
@@ -9,11 +9,12 @@
 
       <el-form :model="form" label-position="top" size="large" @submit.prevent="submit">
         <el-form-item label="用户名">
-          <el-input v-model="form.username" placeholder="用户名" autocomplete="username" />
+          <el-input :prefix-icon="User" v-model="form.username" placeholder="用户名" autocomplete="username" />
         </el-form-item>
         <el-form-item label="密码">
           <el-input
             v-model="form.password"
+            :prefix-icon="Lock"
             type="password"
             show-password
             autocomplete="current-password"
@@ -39,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { User, Lock } from '@element-plus/icons-vue'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'

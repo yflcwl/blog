@@ -1,7 +1,6 @@
 <template>
   <div class="view-enter max-w-3xl mx-auto space-y-8">
     <header class="page-heading space-y-2">
-      <OrbitArt />
       <h1 class="text-3xl sm:text-4xl font-bold text-inkHeading tracking-tight">文章归档</h1>
       <p class="text-sm text-inkMuted">按时间顺序记录的每一篇思考</p>
     </header>
@@ -35,7 +34,7 @@
           >
             <span class="flex items-baseline gap-6 min-w-0">
               <span class="font-mono text-xs text-inkMuted shrink-0">{{ formatMonthDay(post.publishedAt) }}</span>
-              <span class="text-base font-semibold text-inkHeading group-hover:text-glacierPrimary truncate">
+              <span :data-post-title="post.slug" class="text-base font-semibold text-inkHeading group-hover:text-glacierPrimary truncate">
                 {{ post.title }}
               </span>
             </span>
@@ -55,7 +54,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { getArchive } from '../api/archive'
-import OrbitArt from '../components/hero/OrbitArt.vue'
 import LoadState from '../components/LoadState.vue'
 import { useFetch } from '../composables/useFetch'
 import { formatMonthDay } from '../utils/formatDate'

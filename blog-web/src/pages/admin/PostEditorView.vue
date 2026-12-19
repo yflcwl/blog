@@ -55,6 +55,7 @@
             <el-button
               size="small"
               data-upload-image-button
+              :icon="Picture"
               :disabled="preview || uploadingImages"
               @mousedown.prevent
               @click="openImagePicker"
@@ -74,7 +75,14 @@
             <span v-if="!preview" class="font-mono text-xs text-inkMuted/70">{{ form.contentMd.length }} 字</span>
           </div>
         </div>
-        <div @paste="onPaste" @dragover="onDragOver" @drop="onDrop">
+        <div
+          class="relative"
+          @paste="onPaste"
+          @dragover="onDragOver"
+          @dragleave="draggingImage = false"
+          @drop="onDrop"
+        >
+          <div v-if="draggingImage" class="image-drop-hint">松开以上传并插入图片</div>
           <el-input
             v-if="!preview"
             ref="contentInput"
@@ -140,7 +148,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, Picture } from '@element-plus/icons-vue'
 import {
   createPost,
   deletePost,
@@ -224,6 +232,7 @@ interface ContentInputRef {
 const contentInput = ref<ContentInputRef | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
 const uploadingImages = ref(false)
+const draggingImage = ref(false)
 
 interface TextSelection {
   start: number
@@ -805,9 +814,12 @@ function isFileDrag(event: DragEvent): boolean {
 function onDragOver(event: DragEvent) {
   if (!isFileDrag(event)) return
   event.preventDefault()
+  draggingImage.value = !preview.value && !uploadingImages.value &&
+    Array.from(event.dataTransfer?.items ?? []).some(item => item.type.startsWith('image/'))
 }
 
 async function onDrop(event: DragEvent) {
+  draggingImage.value = false
   if (!isFileDrag(event)) return
   event.preventDefault()
   if (preview.value) return
@@ -855,6 +867,18 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.image-drop-hint {
+  position: absolute;
+  inset: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-primary);
+  border-radius: 12px;
+  color: var(--color-primary);
+  background: #edf6fff2;
+  pointer-events: none;
+}
 .editor-textarea :deep(.el-textarea__inner) {
   background: transparent;
   box-shadow: none;

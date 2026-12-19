@@ -17,13 +17,13 @@
         ref="articleElement"
         class="w-full break-words"
       >
-        <header class="space-y-5 pb-7 border-b border-slate-200/70">
+        <header class="article-header space-y-5 pb-7 border-b border-blue-100">
           <div class="flex flex-wrap items-center gap-2.5 text-xs">
             <span class="font-mono text-inkMuted">{{ formatDate(post.publishedAt) }}</span>
             <span class="text-slate-300">·</span>
             <span class="font-mono text-inkMuted">阅读约 {{ post.readMinutes }} 分钟</span>
           </div>
-          <h1 class="text-2xl sm:text-4xl font-bold text-inkHeading leading-snug tracking-tight">
+          <h1 :data-post-title="post.slug" class="text-2xl sm:text-4xl font-bold text-inkHeading leading-snug tracking-tight">
             {{ post.title }}
           </h1>
           <div v-if="post.tags.length" class="flex flex-wrap gap-2 pt-1">
@@ -31,14 +31,14 @@
               v-for="tag in post.tags"
               :key="tag"
               :to="{ name: 'tags', query: { tag } }"
-              class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100/80 hover:bg-glacierPrimary/10 hover:text-glacierPrimary text-inkMuted transition-colors"
+              class="text-xs px-2.5 py-1 rounded-full bg-white/75 border border-blue-100 hover:bg-blue-50 hover:border-blue-300 text-blue-700 transition-colors"
             >
               # {{ tag }}
             </RouterLink>
           </div>
         </header>
 
-        <div class="prose-glacier pt-4" v-html="post.contentHtml"></div>
+        <div class="prose-glacier pt-6" v-html="post.contentHtml"></div>
 
         <div class="mt-12 pt-8 border-t border-slate-200/70 flex flex-wrap items-center justify-center gap-2.5">
           <el-button
@@ -171,3 +171,10 @@ const newer = computed(() => props.post.next)
 const older = computed(() => props.post.prev)
 const seriesNavValid = ref(false)
 </script>
+
+<style scoped>
+.article-header h1 {
+  line-height: 1.42;
+  text-wrap: balance;
+}
+</style>

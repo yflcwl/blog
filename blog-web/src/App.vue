@@ -1,10 +1,12 @@
 <template>
+  <AuroraBackground v-if="backdrop" :mode="backdrop" />
   <component :is="layout" />
 </template>
 
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import AuroraBackground from './components/AuroraBackground.vue'
 import AdminLayout from './layouts/AdminLayout.vue'
 import BlogLayout from './layouts/BlogLayout.vue'
 import { useSiteStore } from './stores/site'
@@ -12,6 +14,10 @@ import { clearArticleMeta } from './utils/pageMeta'
 import { pageTitle } from './utils/pageTitle'
 
 const route = useRoute()
+const backdrop = computed(() => {
+  if (route.name === 'home' || route.name === 'post') return route.name
+  if (['login', 'register', 'admin-login'].includes(String(route.name))) return 'auth'
+})
 const site = useSiteStore()
 const layout = computed(() => (route.meta.admin ? AdminLayout : BlogLayout))
 

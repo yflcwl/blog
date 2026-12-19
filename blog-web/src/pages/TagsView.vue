@@ -2,7 +2,6 @@
   <div class="view-enter space-y-9">
     <section class="space-y-6">
       <header class="page-heading space-y-2">
-        <OrbitArt />
         <h1 class="text-3xl sm:text-4xl font-bold text-inkHeading tracking-tight">标签</h1>
         <p class="text-sm text-inkMuted">按主题浏览全部文章</p>
       </header>
@@ -78,7 +77,6 @@ import { getPosts, type PostSummary } from '../api/posts'
 import { ApiError } from '../api/http'
 import { getTags } from '../api/taxonomy'
 import type { PageResult } from '../api/types'
-import OrbitArt from '../components/hero/OrbitArt.vue'
 import LoadState from '../components/LoadState.vue'
 import Pagination from '../components/Pagination.vue'
 import PostCard from '../components/PostCard.vue'

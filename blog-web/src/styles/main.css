@@ -111,19 +111,7 @@ body {
   transform: skew(-12deg);
 }
 .page-heading {
-  position: relative;
-  padding-block: 30px;
-}
-.page-heading .orbit {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: min(30%, 142px);
-}
-@media (max-width: 470px) {
-  .page-heading { padding-block: 16px; }
-  .page-heading .orbit { width: 24%; }
+  padding-top: clamp(16px, 3vw, 30px);
 }
 
 /* 视图切换渐入。只改变透明度，不设置 transform，避免成为 fixed 弹窗/回到顶部按钮的包含块。 */
@@ -138,6 +126,29 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .view-enter { animation: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .article-transition .view-enter { animation: none; }
+  .article-transition::view-transition-group(article-title) {
+    animation-duration: 440ms;
+    animation-timing-function: cubic-bezier(.2,.8,.25,1);
+  }
+  .article-transition::view-transition-old(article-title),
+  .article-transition::view-transition-new(article-title) {
+    height: 100%;
+    object-position: left top;
+  }
+  .article-transition::view-transition-old(root),
+  .article-transition::view-transition-new(root) { animation-duration: 280ms; }
+  .article-header > div, article .prose-glacier {
+    animation: articleReveal .42s var(--ease-out-expo) backwards;
+  }
+  .article-header > div:last-child { animation-delay: 65ms; }
+  article .prose-glacier { animation-delay: 130ms; }
+}
+@keyframes articleReveal {
+  from { opacity: 0; translate: 0 10px; }
 }
 
 /* 沉浸式文章正文排版 */

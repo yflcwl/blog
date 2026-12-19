@@ -15,6 +15,8 @@
     "@unocss/preset-wind3": "66.14.0",
     "@unocss/reset": "66.14.0",
     "@unocss/vite": "66.14.0",
+    "@vueuse/core": "15.0.0",
+    "animejs": "4.5.0",
     "element-plus": "^2.14.9",
     "highlight.js": "11.12.0",
     "markdown-it": "15.0.3",

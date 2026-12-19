@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-dvh flex items-center justify-center px-4 py-8">
-    <div class="glass-panel rounded-2xl w-full max-w-sm p-8 sm:p-10 view-enter">
+    <div class="auth-panel w-full p-6 sm:p-10 view-enter">
       <button
         type="button"
         class="action action-quiet action-sm group mb-5"
@@ -12,10 +12,10 @@
       <div class="flex justify-center mb-3">
         <img src="../assets/mark.svg" width="30" height="25" alt="" />
       </div>
-      <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">欢迎回来</h1>
+      <h1 class="text-2xl font-bold text-inkHeading text-center mb-1 tracking-tight">{{ mode === 'login' ? '欢迎回来' : '创建账号' }}</h1>
       <p class="text-sm text-inkMuted text-center mb-6">登录或注册后参与互动</p>
 
-      <el-tabs v-model="mode" class="auth-tabs" @tab-change="onTabChange">
+      <el-tabs v-model="mode" stretch class="auth-tabs" @tab-change="onTabChange">
         <el-tab-pane label="登录" name="login" />
         <el-tab-pane label="注册" name="register" />
       </el-tabs>
@@ -31,6 +31,7 @@
         <el-form-item label="用户名 / 邮箱">
           <el-input
             v-model="loginForm.account"
+            :prefix-icon="User"
             placeholder="用户名或邮箱"
             autocomplete="username"
           />
@@ -38,6 +39,7 @@
         <el-form-item label="密码">
           <el-input
             v-model="loginForm.password"
+            :prefix-icon="Lock"
             type="password"
             show-password
             autocomplete="current-password"
@@ -70,6 +72,7 @@
         <el-form-item label="用户名">
           <el-input
             v-model="registerForm.username"
+            :prefix-icon="User"
             placeholder="用于登录的用户名"
             autocomplete="username"
           />
@@ -86,6 +89,7 @@
         <el-form-item label="邮箱">
           <el-input
             v-model="registerForm.email"
+            :prefix-icon="Message"
             type="email"
             placeholder="you@example.com"
             autocomplete="email"
@@ -95,6 +99,7 @@
           <div class="flex gap-2 w-full">
             <el-input
               v-model="registerForm.code"
+              :prefix-icon="Key"
               placeholder="6 位数字"
               maxlength="6"
               inputmode="numeric"
@@ -113,6 +118,7 @@
         <el-form-item label="密码">
           <el-input
             v-model="registerForm.password"
+            :prefix-icon="Lock"
             type="password"
             show-password
             autocomplete="new-password"
@@ -140,7 +146,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, User } from '@element-plus/icons-vue'
+import { ArrowLeft, User, Lock, Message, Key } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { register, sendRegisterCode } from '../api/register'
 import { useReaderStore } from '../stores/reader'
@@ -350,24 +356,25 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 压缩表单项间距，让登录/注册卡片在视口内不溢出、保持垂直居中 */
-.auth-tabs {
-  margin-bottom: 8px;
-}
-.auth-tabs :deep(.el-tabs__nav-wrap::after) {
-  height: 1px;
-  background-color: rgba(255, 255, 255, 0.6);
-}
-.auth-tabs :deep(.el-tabs__item) {
-  font-size: 14px;
-  height: 40px;
-  line-height: 40px;
-}
-.auth-tabs :deep(.el-tabs__active-bar) {
-  background-color: var(--color-primary);
-}
 .auth-tabs :deep(.el-tabs__header) {
-  margin-bottom: 12px;
+  margin-bottom: 20px;
+  padding: 4px;
+  background: #eaf2fd;
+  border-radius: 13px;
+}
+.auth-tabs :deep(.el-tabs__nav-wrap::after),
+.auth-tabs :deep(.el-tabs__active-bar) { display: none; }
+.auth-tabs :deep(.el-tabs__item) {
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  color: #526985;
+  transition: background-color .2s, color .2s, box-shadow .2s;
+}
+.auth-tabs :deep(.el-tabs__item:is(:hover, .is-active)) { color: var(--color-primary); }
+.auth-tabs :deep(.el-tabs__item.is-active) {
+  background: white;
+  box-shadow: 0 2px 7px #204f9021;
 }
 :deep(.el-form-item) {
   margin-bottom: 14px;

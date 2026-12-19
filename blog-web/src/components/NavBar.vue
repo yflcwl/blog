@@ -79,6 +79,7 @@ async function saveNickname() {
       <div class="flex items-center gap-2 sm:gap-5 sm:ml-7 shrink-0">
         <button
           type="button"
+          data-search-trigger
           aria-label="搜索文章"
           title="搜索文章 (Ctrl / ⌘ + K)"
           class="action action-quiet action-icon"

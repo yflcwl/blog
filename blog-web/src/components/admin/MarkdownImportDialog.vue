@@ -13,7 +13,10 @@
       <div class="space-y-4" data-import-dialog-content>
         <div
           data-import-md-drop
-          class="rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-inkMuted transition-colors hover:border-glacierPrimary"
+          class="import-drop"
+          :data-active="dragTarget === 'md'"
+          @dragover="dragTarget = 'md'"
+          @dragleave.self="dragTarget = ''"
           :class="uploading ? 'opacity-60 pointer-events-none' : ''"
         >
           <input
@@ -26,12 +29,15 @@
             @change="onMdChange"
           />
           <template v-if="!parsed && !mdFileName">
-            <div>把 Markdown 文档拖到这里上传/选择上传</div>
-            <el-button class="mt-3" :disabled="uploading" @click.stop.prevent="openMdPicker">
+            <el-icon class="import-icon"><UploadFilled /></el-icon>
+            <div class="font-medium text-inkHeading">拖入 Markdown 文件</div>
+            <div class="mt-1 text-xs">支持 .md 和 .markdown，可同时拖入配图</div>
+            <el-button type="primary" class="mt-3" :disabled="uploading" @click.stop.prevent="openMdPicker">
               选择 Markdown 文件
             </el-button>
           </template>
           <div v-else class="flex items-center justify-center gap-3">
+            <el-icon class="text-glacierPrimary"><Document /></el-icon>
             <span class="min-w-0 truncate text-inkHeading">{{ mdFileName }}</span>
             <el-button
               size="small"
@@ -53,18 +59,22 @@
 
           <label
             data-import-image-drop
-            class="block rounded-2xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-inkMuted transition-colors hover:border-glacierPrimary cursor-pointer"
+            class="import-drop cursor-pointer"
+            :data-active="dragTarget === 'image'"
+            @dragover="dragTarget = 'image'"
+            @dragleave.self="dragTarget = ''"
             :class="uploading ? 'opacity-60 pointer-events-none' : ''"
           >
             <input
               type="file"
               accept="image/*"
               multiple
-              class="hidden"
+              class="sr-only"
               data-import-image-input
               :disabled="uploading"
               @change="onImageChange"
             />
+            <el-icon class="import-icon"><Picture /></el-icon>
             点击选择或拖入本地图片（可多选）
           </label>
 
@@ -125,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { Document, Picture, UploadFilled } from '@element-plus/icons-vue'
 import { computed, ref, watch } from 'vue'
 import { createPost, deletePost, saveDraft } from '../../api/admin'
 import { uploadImage } from '../../api/upload'
@@ -169,7 +180,10 @@ function errorMessage(err: unknown, fallback: string) {
   return fallback
 }
 
+const dragTarget = ref('')
+
 function reset() {
+  dragTarget.value = ''
   mdReadGeneration++
   mdFileName.value = ''
   parsed.value = null
@@ -246,6 +260,7 @@ function onImageChange(event: Event) {
 }
 
 async function onDialogDrop(event: DragEvent) {
+  dragTarget.value = ''
   if (uploading.value) return
   const files = Array.from(event.dataTransfer?.files ?? [])
   const mdFile = files.find(isMarkdownFile)
@@ -343,5 +358,34 @@ watch(
 .markdown-import-overlay.el-overlay {
   background-color: rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(4px);
+}
+</style>
+
+<style scoped>
+.import-drop {
+  display: block;
+  padding: 22px 16px;
+  border: 1px dashed #9dbdf3;
+  border-radius: 16px;
+  color: var(--text-muted);
+  text-align: center;
+  background: linear-gradient(120deg, #f8fbff, #ecf6ff);
+  transition: border-color .2s, box-shadow .2s;
+}
+.import-drop:is(:hover, :focus-within, [data-active="true"]) {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px #3982ff14;
+}
+.import-drop[data-active="true"] { background: #deeeff; }
+.import-icon.el-icon {
+  display: flex;
+  margin: 0 auto 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--color-primary);
+  font-size: 25px;
+  background: white;
+  box-shadow: 0 4px 12px #255ebb1c;
 }
 </style>

@@ -1,6 +1,7 @@
 <template>
   <el-dialog
     v-model="isOpen"
+    :transition="transition"
     :show-close="false"
     width="min(600px, 94vw)"
     class="search-dialog"
@@ -10,16 +11,17 @@
     @closed="onClosed"
   >
     <div class="flex items-center gap-3 px-1 pb-3 border-b border-slate-200/65">
-      <el-icon class="text-glacierPrimary text-lg shrink-0"><Search /></el-icon>
       <el-input
         ref="inputElement"
+        :prefix-icon="Search"
+        size="large"
         v-model="keyword"
         type="text"
         placeholder="搜索文章标题、摘要或标签..."
         class="flex-1"
         @input="onInput"
       />
-      <span class="font-mono text-[11px] px-2 py-1 rounded-lg bg-slate-100/90 text-inkMuted shrink-0">ESC</span>
+      <button type="button" class="action action-sm" aria-label="关闭搜索" @click="isOpen = false">ESC</button>
     </div>
 
     <div class="max-h-[56vh] overflow-y-auto mt-3 space-y-1">
@@ -62,6 +64,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { dialogTransition, reveal } from '../utils/motion'
 import { Search } from '@element-plus/icons-vue'
 import { getPosts, type PostSummary } from '../api/posts'
 import { searchPosts } from '../api/search'
@@ -70,6 +73,7 @@ import { formatDate } from '../utils/formatDate'
 import { highlightMatches } from '../utils/searchHighlight'
 
 /** 停止输入这么多时间之后再请求，连续输入时不逐个字符地请求。 */
+const transition = dialogTransition('[data-search-trigger]')
 const SEARCH_DELAY_MS = 250
 
 const emit = defineEmits<{
@@ -123,6 +127,11 @@ async function runSearch() {
     }
   }
 }
+
+watch(results, (_, __, cleanup) => {
+  const stop = reveal(Array.from(document.querySelectorAll<HTMLElement>('.search-dialog [data-search-result]')).slice(0, 6), 100)
+  if (stop) cleanup(stop)
+}, { flush: 'post' })
 
 function onInput() {
   invalidateSearch()

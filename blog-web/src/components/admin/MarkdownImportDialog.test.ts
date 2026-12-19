@@ -111,7 +111,7 @@ describe('Markdown 导入弹窗', () => {
 
     const dropArea = wrapper!.find('[data-import-md-drop]')
     expect(dropArea.exists()).toBe(true)
-    expect(dropArea.text()).toContain('把 Markdown 文档拖到这里上传/选择上传')
+    expect(dropArea.text()).toContain('拖入 Markdown 文件')
     expect(dropArea.text()).toContain('选择 Markdown 文件')
     expect(wrapper!.find('[data-import-md-clear]').exists()).toBe(false)
   })
@@ -431,7 +431,7 @@ describe('Markdown 导入弹窗', () => {
     ])
     await flushPromises()
 
-    expect(wrapper!.text()).toContain('把 Markdown 文档拖到这里上传/选择上传')
+    expect(wrapper!.text()).toContain('拖入 Markdown 文件')
     expect(wrapper!.text()).not.toContain('标题：')
     expect(wrapper!.find('[data-import-image-drop]').exists()).toBe(false)
     expect(wrapper!.find('.el-alert').exists()).toBe(false)
@@ -511,7 +511,7 @@ describe('Markdown 导入弹窗', () => {
     await flushPromises()
 
     const clearedText = wrapper!.find('[data-import-md-drop]').text()
-    expect(clearedText).toContain('把 Markdown 文档拖到这里上传/选择上传')
+    expect(clearedText).toContain('拖入 Markdown 文件')
     expect(clearedText).toContain('选择 Markdown 文件')
     expect(wrapper!.text()).not.toContain('待清除')
     expect(wrapper!.text()).not.toContain('clear-me.md')

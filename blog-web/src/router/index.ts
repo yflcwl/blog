@@ -1,3 +1,4 @@
+import { beginArticleTransition, articleScroll } from './articleTransition'
 import { createRouter, createWebHistory } from 'vue-router'
 import AboutView from '../pages/AboutView.vue'
 import ArchiveView from '../pages/ArchiveView.vue'
@@ -74,9 +75,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes,
   // 新打开的页面从顶部开始；浏览器的前进和后退恢复离开时的位置
-  scrollBehavior(_to, _from, savedPosition) {
-    return savedPosition ?? { top: 0 }
-  },
+  scrollBehavior: articleScroll,
 })
 
 // 后台页面需要登录。未登录时跳转到登录页；已登录访问登录页时回到文章列表。
@@ -93,6 +92,8 @@ router.beforeEach((to) => {
   }
   return true
 })
+
+router.beforeResolve(beginArticleTransition)
 
 router.afterEach((to) => {
   if (isNavName(to.name)) {
