@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useSiteStore } from '../stores/site'
 import { useSearchModal } from '../composables/useSearchModal'
 import { useReaderStore } from '../stores/reader'
@@ -15,6 +16,34 @@ const { open } = useSearchModal()
 const NAV_LABELS = { home: '首页', archive: '归档', tags: '标签', about: '关于' } as const
 
 const current = computed(() => activeNav(route, lastListRoute.value))
+
+const nicknameDialogVisible = ref(false)
+const nicknameInput = ref('')
+const savingNickname = ref(false)
+
+function openNicknameDialog() {
+  nicknameInput.value = reader.nickname
+  nicknameDialogVisible.value = true
+}
+
+async function saveNickname() {
+  if (savingNickname.value) return
+  const nickname = nicknameInput.value.trim()
+  if (!nickname) {
+    ElMessage.warning('请输入昵称')
+    return
+  }
+  savingNickname.value = true
+  try {
+    await reader.updateNickname(nickname)
+    nicknameDialogVisible.value = false
+    ElMessage.success('昵称已更新')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '修改失败')
+  } finally {
+    savingNickname.value = false
+  }
+}
 </script>
 
 <template>
@@ -51,7 +80,15 @@ const current = computed(() => activeNav(route, lastListRoute.value))
           </svg>
         </button>
         <template v-if="reader.isLoggedIn">
-          <span class="hidden sm:inline text-sm max-w-20 truncate">{{ reader.username }}</span>
+          <button
+            type="button"
+            data-nickname-trigger
+            class="nickname-button"
+            :title="reader.nickname"
+            @click="openNicknameDialog"
+          >
+            {{ reader.nickname || '读者' }}
+          </button>
           <button type="button" class="action login-button" @click="reader.logout()">退出</button>
         </template>
         <RouterLink v-else :to="{ name: 'login', query: { redirect: route.fullPath } }" class="action login-button">
@@ -60,6 +97,29 @@ const current = computed(() => activeNav(route, lastListRoute.value))
       </div>
     </div>
   </header>
+
+  <el-dialog
+    v-model="nicknameDialogVisible"
+    title="修改昵称"
+    width="360px"
+    append-to-body
+  >
+    <el-form @submit.prevent="saveNickname">
+      <el-form-item label="昵称">
+        <el-input
+          v-model="nicknameInput"
+          maxlength="50"
+          show-word-limit
+          placeholder="请输入昵称"
+          @keyup.enter="saveNickname"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="nicknameDialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="savingNickname" @click="saveNickname">保存</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
@@ -113,9 +173,25 @@ const current = computed(() => activeNav(route, lastListRoute.value))
   --el-button-bg-color: #ffffffb3;
   --el-button-border-color: #ccdcf3;
 }
+.nickname-button {
+  max-width: 7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #475c78;
+  padding: 6px 4px;
+  border-radius: 8px;
+  transition: color .2s, background .2s;
+}
+.nickname-button:hover {
+  color: var(--color-primary);
+  background: rgba(255, 255, 255, .65);
+}
 @media (max-width: 639px) {
   .wordmark img { width: 24px; }
   .login-button { padding-inline: 11px; height: 32px; font-size: 13px; }
+  .nickname-button { max-width: 4.5rem; padding-inline: 2px; font-size: 12px; }
 }
 @media (max-width: 365px) {
   nav { gap: 9px; }
