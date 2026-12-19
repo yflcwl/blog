@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @Service
 public class CommentService {
 
-    private static final String FALLBACK_USERNAME = "读者";
+    private static final String FALLBACK_NICKNAME = "读者";
 
     private final CommentMapper commentMapper;
     private final PostMapper postMapper;
@@ -52,7 +52,7 @@ public class CommentService {
         comment.setContent(content);
         comment.setCreatedAt(LocalDateTime.now());
         commentMapper.insert(comment);
-        return toItem(comment, usernameOf(userId));
+        return toItem(comment, nicknameOf(userId));
     }
 
     /** 一篇文章的全部评论，按时间从旧到新。批量查询评论作者，避免 N+1。 */
@@ -65,27 +65,27 @@ public class CommentService {
             return List.of();
         }
         Set<Long> userIds = comments.stream().map(Comment::getUserId).collect(Collectors.toSet());
-        Map<Long, String> usernames = userMapper.selectList(new LambdaQueryWrapper<User>()
-                        .select(User::getId, User::getUsername)
+        Map<Long, String> nicknames = userMapper.selectList(new LambdaQueryWrapper<User>()
+                        .select(User::getId, User::getNickname)
                         .in(User::getId, userIds))
                 .stream()
-                .collect(Collectors.toMap(User::getId, User::getUsername));
+                .collect(Collectors.toMap(User::getId, User::getNickname));
         return comments.stream()
-                .map(c -> toItem(c, usernames.getOrDefault(c.getUserId(), FALLBACK_USERNAME)))
+                .map(c -> toItem(c, nicknames.getOrDefault(c.getUserId(), FALLBACK_NICKNAME)))
                 .toList();
     }
 
-    private String usernameOf(Long userId) {
+    private String nicknameOf(Long userId) {
         User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .select(User::getId, User::getUsername)
+                .select(User::getId, User::getNickname)
                 .eq(User::getId, userId));
-        return user == null ? FALLBACK_USERNAME : user.getUsername();
+        return user == null ? FALLBACK_NICKNAME : user.getNickname();
     }
 
-    private CommentItem toItem(Comment comment, String username) {
+    private CommentItem toItem(Comment comment, String nickname) {
         return new CommentItem(
                 String.valueOf(comment.getId()),
-                username,
+                nickname,
                 comment.getContent(),
                 comment.getCreatedAt());
     }

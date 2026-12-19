@@ -1,5 +1,8 @@
 package com.blog.it;
 
+import com.blog.data.entity.Post;
+import com.blog.data.mapper.PostMapper;
+import com.blog.data.mapper.PostTagMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -8,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,6 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NicknameApiTest extends IntegrationTestBase {
 
     @Autowired MockMvc mockMvc;
+    @Autowired PostMapper postMapper;
+    @Autowired PostTagMapper postTagMapper;
 
     @Test
     void registerStoresTrimmedNickname() throws Exception {
@@ -105,5 +111,24 @@ class NicknameApiTest extends IntegrationTestBase {
                         .content("{\"nickname\":\"新昵称\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(3000));
+    }
+
+    @Test
+    void changingNicknameUpdatesExistingComments() throws Exception {
+        Post post = TestData.post(postMapper, postTagMapper, "nickname-comment", true);
+        long userId = insertReader();
+        mockMvc.perform(post("/api/posts/" + post.getId() + "/comments")
+                        .header("Authorization", "Bearer " + readerToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"评论内容\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/auth/nickname")
+                        .header("Authorization", "Bearer " + readerToken(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nickname\":\"改后昵称\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts/" + post.getId() + "/comments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].nickname").value("改后昵称"));
     }
 }

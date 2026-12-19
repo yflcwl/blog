@@ -31,7 +31,7 @@ class CommentApiTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].content").value("第一条评论"))
-                .andExpect(jsonPath("$.data[0].username").value("test-reader"));
+                .andExpect(jsonPath("$.data[0].nickname").value("测试读者"));
     }
 
     @Test
@@ -56,7 +56,7 @@ class CommentApiTest extends IntegrationTestBase {
                         .content("{\"content\":\"写得真好\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").value("写得真好"))
-                .andExpect(jsonPath("$.data.username").value("test-reader"));
+                .andExpect(jsonPath("$.data.nickname").value("测试读者"));
     }
 
     @Test
