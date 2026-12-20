@@ -4,6 +4,7 @@
       <button
         type="button"
         class="action action-quiet group"
+        data-ripple="none"
         @click="$emit('return')"
       >
         <el-icon class="group-hover:-translate-x-0.5 transition-transform"><ArrowLeft /></el-icon>

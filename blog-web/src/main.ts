@@ -22,7 +22,8 @@ function showRipple(event: MouseEvent) {
   if (event.button !== 0 || (event.type === 'click' && event.detail !== 0)) return
   if (!(event.target instanceof Element)) return
   const button = event.target.closest<HTMLElement>('.action, .el-button')
-  if (!button || button.matches(':disabled, .is-disabled, .is-loading') ||
+  if (!button || button.dataset.ripple === 'none' ||
+      button.matches(':disabled, .is-disabled, .is-loading') ||
       matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
   const rect = button.getBoundingClientRect()

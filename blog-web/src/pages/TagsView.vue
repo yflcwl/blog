@@ -1,9 +1,8 @@
 <template>
   <div class="view-enter space-y-9">
     <section class="space-y-6">
-      <header class="page-heading space-y-2">
+      <header class="page-heading">
         <h1 class="text-3xl sm:text-4xl font-bold text-inkHeading tracking-tight">标签</h1>
-        <p class="text-sm text-inkMuted">按主题浏览全部文章</p>
       </header>
 
       <LoadState v-if="!tags.data.value && tags.error.value" state="failed" @retry="tags.reload()" />

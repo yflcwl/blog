@@ -551,26 +551,23 @@ describe('文章编辑器图片上传', () => {
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
   })
 
-  it('点击发布取消时不保存不发布', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
+  it('点击发布直接保存并发布，不弹确认框', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
     const w = await mountEditor('前文后文')
     await contentTextarea(w).setValue('修改后的正文')
 
     await actionButton(w, '发布').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('确定发布这篇文章吗？', '发布确认', {
-      confirmButtonText: '发布',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-    expect(saveDraftMock).not.toHaveBeenCalled()
-    expect(publishPostMock).not.toHaveBeenCalled()
-    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '修改后的正文' }))
+    expect(publishPostMock).toHaveBeenCalledWith('post-1')
+    expect(successSpy).toHaveBeenCalledWith('已发布')
+    expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
   })
 
-  it('确认发布已有文章保存并发布后返回列表', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  it('已有文章发布保存并发布后返回列表', async () => {
     const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
     const w = await mountEditor('前文后文')
     await contentTextarea(w).setValue('准备发布')
@@ -578,7 +575,6 @@ describe('文章编辑器图片上传', () => {
     await actionButton(w, '发布').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(saveDraftMock).toHaveBeenCalledWith('post-1', expect.objectContaining({ contentMd: '准备发布' }))
     expect(publishPostMock).toHaveBeenCalledWith('post-1')
     expect(saveDraftMock.mock.invocationCallOrder[0]!).toBeLessThan(
@@ -588,8 +584,7 @@ describe('文章编辑器图片上传', () => {
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
   })
 
-  it('确认发布新建文章先创建文章再保存发布', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  it('发布新建文章先创建文章再保存发布', async () => {
     const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
     const w = await mountNewEditor()
     await contentTextarea(w).setValue('新文章内容')
@@ -692,8 +687,7 @@ describe('文章编辑器图片上传', () => {
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/new')
   })
 
-  it('确认发布失败时提示错误并留在编辑器', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  it('发布失败时提示错误并留在编辑器', async () => {
     const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
     publishPostMock.mockRejectedValue(new Error('发布失败'))
     const w = await mountEditor('前文后文')
@@ -709,7 +703,7 @@ describe('文章编辑器图片上传', () => {
   })
 
   it('发布失败时保留已保存的草稿状态，返回不再提示存草稿', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
     vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
     publishPostMock.mockRejectedValue(new Error('发布失败'))
     const w = await mountEditor('前文后文')
@@ -718,18 +712,18 @@ describe('文章编辑器图片上传', () => {
     await actionButton(w, '发布').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts/post-1/edit')
 
     await w.find('[data-editor-back]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
   })
 
   it('新建文章发布失败后地址同步为编辑页并保留已保存状态', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
     vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
     publishPostMock.mockRejectedValue(new Error('发布失败'))
     const w = await mountNewEditor()
@@ -749,7 +743,7 @@ describe('文章编辑器图片上传', () => {
     await w.find('[data-editor-back]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
     expect(activeRouter!.currentRoute.value.path).toBe('/admin/posts')
   })
 
@@ -1248,7 +1242,6 @@ describe('草稿自动保存', () => {
   it('发布前等待在途自动保存，保存最新内容后再发布', async () => {
     const pending = deferred<never>()
     saveDraftMock.mockReturnValueOnce(pending.promise)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
     const w = await mountEditor('初始')
     await contentTextarea(w).setValue('A')
     await vi.advanceTimersByTimeAsync(2000)
@@ -1378,7 +1371,6 @@ describe('草稿自动保存', () => {
   })
 
   it('发布前保存失败时提示错误且不调用发布接口', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
     saveDraftMock.mockRejectedValueOnce(new Error('保存失败'))
     const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => undefined as never)
     const w = await mountEditor('初始')
@@ -1602,7 +1594,7 @@ describe('草稿自动保存', () => {
   it('自动保存在途且无新编辑时点击发布，等待完成且不重复保存并只提示已发布', async () => {
     const pending = deferred<never>()
     saveDraftMock.mockReturnValueOnce(pending.promise)
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm')
     const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => undefined as never)
     const w = await mountEditor('初始')
     await contentTextarea(w).setValue('A')
@@ -1612,7 +1604,7 @@ describe('草稿自动保存', () => {
 
     await actionButton(w, '发布').trigger('click')
     await flushPromises()
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(confirmSpy).not.toHaveBeenCalled()
     expect(saveDraftMock).toHaveBeenCalledTimes(1)
     expect(publishPostMock).not.toHaveBeenCalled()
 

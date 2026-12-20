@@ -7,16 +7,16 @@
           <el-icon class="mr-1"><Upload /></el-icon>导入 Markdown
         </el-button>
         <el-button type="primary" @click="create">
-          <el-icon class="mr-1"><Plus /></el-icon>新建文章
+          <el-icon class="mr-1"><Plus /></el-icon>新建
         </el-button>
       </div>
     </div>
 
     <el-radio-group v-model="filter" class="mb-6" size="default">
       <el-radio-button value="ALL">全部</el-radio-button>
-      <el-radio-button value="UNPUBLISHED">未发布</el-radio-button>
+      <el-radio-button value="UNPUBLISHED">草稿</el-radio-button>
       <el-radio-button value="PUBLISHED">已发布</el-radio-button>
-      <el-radio-button value="PUBLISHED_WITH_CHANGES">有未发布的修改</el-radio-button>
+      <el-radio-button value="PUBLISHED_WITH_CHANGES">未发布的修改</el-radio-button>
     </el-radio-group>
 
     <el-result
@@ -119,9 +119,9 @@ const listTrigger = computed(() => `${page.value}:${filter.value}`)
 const posts = useFetch(listTrigger, () => listPosts(page.value, size, filter.value))
 
 function stateLabel(state: PostState): string {
-  if (state === 'UNPUBLISHED') return '未发布'
+  if (state === 'UNPUBLISHED') return '草稿'
   if (state === 'PUBLISHED') return '已发布'
-  return '有未发布的修改'
+  return '未发布的修改'
 }
 
 function stateDotClass(state: PostState): string {

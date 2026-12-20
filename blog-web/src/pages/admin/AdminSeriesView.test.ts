@@ -427,8 +427,8 @@ describe('后台专栏管理页', () => {
 
     const rows = chapterRows()
     expect(rows[0].text()).toContain('已发布')
-    expect(rows[1].text()).toContain('有未发布的修改')
-    expect(rows[2].text()).toContain('未发布')
+    expect(rows[1].text()).toContain('未发布的修改')
+    expect(rows[2].text()).toContain('草稿')
     expect(rows[2].text()).toContain('不可读')
     expect(rows[3].text()).toContain('已失效')
     expect(rows[3].text()).toContain('不可读')
@@ -662,7 +662,7 @@ describe('后台专栏管理页', () => {
     await flushPromises()
     expect(chapterTitles()).toEqual(['文章一', '文章三'])
 
-    await findRadio('未发布').setValue(true)
+    await findRadio('草稿').setValue(true)
     await flushPromises()
     expect(listPostsMock).toHaveBeenLastCalledWith(1, 5, 'UNPUBLISHED')
     expect(chapterTitles()).toEqual(['文章一', '文章三'])

@@ -91,10 +91,10 @@ describe('后台文章列表页', () => {
     document.body.innerHTML = ''
   })
 
-  it('点击新建文章跳转到新建路由且不调用接口创建文章', async () => {
+  it('点击新建跳转到新建路由且不调用接口创建文章', async () => {
     const w = await mountView()
 
-    await findButton(w, '新建文章').trigger('click')
+    await findButton(w, '新建').trigger('click')
     await flushPromises()
 
     expect(createPostMock).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('后台文章列表页', () => {
     const w = await mountView('/admin/posts?page=2')
     expect(listPostsMock).toHaveBeenLastCalledWith(2, 10, 'ALL')
 
-    await findRadio(w, '未发布').setValue(true)
+    await findRadio(w, '草稿').setValue(true)
     await flushPromises()
 
     expect(activeRouter!.currentRoute.value.query).toEqual({ state: 'UNPUBLISHED' })

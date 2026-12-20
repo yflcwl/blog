@@ -346,9 +346,9 @@ const postSize = 5
 
 const postFilters: PostFilterOption[] = [
   { value: 'ALL', label: '全部' },
-  { value: 'UNPUBLISHED', label: '未发布' },
+  { value: 'UNPUBLISHED', label: '草稿' },
   { value: 'PUBLISHED', label: '已发布' },
-  { value: 'PUBLISHED_WITH_CHANGES', label: '有未发布的修改' },
+  { value: 'PUBLISHED_WITH_CHANGES', label: '未发布的修改' },
 ]
 
 const route = useRoute()
@@ -371,9 +371,9 @@ function chapterWarningText(item: AdminSeriesItem) {
 }
 
 function chapterStateLabel(state: AdminSeriesChapterState | PostState) {
-  if (state === 'UNPUBLISHED') return '未发布'
+  if (state === 'UNPUBLISHED') return '草稿'
   if (state === 'PUBLISHED') return '已发布'
-  if (state === 'PUBLISHED_WITH_CHANGES') return '有未发布的修改'
+  if (state === 'PUBLISHED_WITH_CHANGES') return '未发布的修改'
   if (state === 'MISSING' || state === 'DELETED') return '已失效'
   return '未知状态'
 }

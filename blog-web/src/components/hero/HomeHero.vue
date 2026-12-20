@@ -2,7 +2,6 @@
   <section class="hero">
     <h1 v-if="title">{{ title }}</h1>
     <h1 v-else><span>Hello,</span> <em>World.</em></h1>
-    <p>{{ intro.trim() || '记录技术，沉淀思考，偶尔写写生活。' }}</p>
   </section>
 </template>
 

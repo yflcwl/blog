@@ -6,10 +6,11 @@
         <button
           type="button"
           data-editor-back
+          data-ripple="none"
           class="action"
           @click="goBack"
         >
-          <el-icon><ArrowLeft /></el-icon> 返回列表
+          <el-icon><ArrowLeft /></el-icon> 返回
         </button>
         <span v-if="currentId" class="font-mono text-xs text-inkMuted">#{{ currentId }}</span>
       </div>
@@ -586,22 +587,6 @@ async function publish() {
   if (saving.value || uploadingImages.value) return
   cancelAutoSaveTimer()
   publishFlowActive = true
-  try {
-    await ElMessageBox.confirm('确定发布这篇文章吗？', '发布确认', {
-      confirmButtonText: '发布',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-  } catch {
-    publishFlowActive = false
-    if (!disposed && !abandoned) scheduleAutoSaveIfNeeded()
-    return
-  }
-  if (saving.value || uploadingImages.value) {
-    publishFlowActive = false
-    return
-  }
-  cancelAutoSaveTimer()
   saving.value = true
   let savedId: string | null = null
   let saveCompleted = false

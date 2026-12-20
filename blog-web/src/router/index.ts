@@ -55,7 +55,7 @@ const routes = [
     path: '/admin/posts/new',
     name: 'admin-post-new',
     component: AdminPostEditorView,
-    meta: { title: '新建文章', admin: true },
+    meta: { title: '新建', admin: true },
   },
   { path: '/admin/tags', name: 'admin-tags', component: AdminTagsView, meta: { title: '标签', admin: true } },
   { path: '/admin/series', name: 'admin-series', component: AdminSeriesView, meta: { title: '专栏', admin: true } },

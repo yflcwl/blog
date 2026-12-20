@@ -1,8 +1,7 @@
 <template>
   <div class="view-enter max-w-3xl mx-auto space-y-8">
-    <header class="page-heading space-y-2">
+    <header class="page-heading">
       <h1 class="text-3xl sm:text-4xl font-bold text-inkHeading tracking-tight">文章归档</h1>
-      <p class="text-sm text-inkMuted">按时间顺序记录的每一篇思考</p>
     </header>
 
     <LoadState
