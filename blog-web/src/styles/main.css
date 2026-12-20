@@ -328,6 +328,26 @@ body {
 .code-block-wrap pre code .hljs-type {
   color: #0F766E;
 }
+.mermaid-diagram {
+  margin: 1.6rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: #fbfdff;
+  overflow-x: auto;
+  text-align: center;
+}
+.mermaid-diagram[data-mermaid-state="loading"] {
+  padding: 2rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+.mermaid-diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
 
 /* 目录项层级与高亮 */
 .toc-nav {

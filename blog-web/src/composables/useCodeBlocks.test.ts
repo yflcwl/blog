@@ -5,16 +5,22 @@ import { ElMessage } from 'element-plus'
 import { useCodeBlocks } from './useCodeBlocks'
 import { copyText } from '../utils/clipboard'
 
+const mermaidMock = vi.hoisted(() => ({
+  initialize: vi.fn(),
+  render: vi.fn(),
+}))
+
 vi.mock('../utils/clipboard', () => ({ copyText: vi.fn() }))
 vi.mock('element-plus', () => ({
   ElMessage: vi.fn(),
 }))
+vi.mock('mermaid', () => ({ default: mermaidMock }))
 
 const copyTextMock = vi.mocked(copyText)
 const ElMessageMock = vi.mocked(ElMessage)
 
 /** 一段正文，articleRef 指向放正文的位置，html 的值变化时正文重新显示。 */
-function mountCodeBlocks(html: string) {
+function mountCodeBlocks(html: string, attachTo?: HTMLElement) {
   const article = ref<HTMLElement | null>(null)
   const content = ref('')
   const wrapper = mount(
@@ -24,6 +30,7 @@ function mountCodeBlocks(html: string) {
         return () => h('article', { ref: article }, [h('div', { innerHTML: content.value })])
       },
     }),
+    attachTo ? { attachTo } : undefined,
   )
   content.value = html
   return wrapper
@@ -39,6 +46,11 @@ const TWO_CODES = [
 describe('正文中的代码块', () => {
   beforeEach(() => {
     copyTextMock.mockReset()
+    mermaidMock.initialize.mockReset()
+    mermaidMock.render.mockReset()
+    mermaidMock.render.mockResolvedValue({
+      svg: '<svg data-mermaid-test><text>diagram</text></svg>',
+    })
   })
 
   afterEach(() => {
@@ -175,5 +187,51 @@ describe('正文中的代码块', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('mermaid 代码块渲染为 SVG 图表并隐藏源代码块', async () => {
+    const source = 'graph LR\n  A[开始] --> B[结束]'
+    const wrapper = mountCodeBlocks(`<pre><code class="language-mermaid">${source}</code></pre>`, document.body)
+
+    await vi.waitFor(() => expect(wrapper.find('.mermaid-diagram[data-mermaid-state="ready"]').exists()).toBe(true))
+
+    expect(mermaidMock.initialize).toHaveBeenCalledWith(expect.objectContaining({
+      startOnLoad: false,
+      securityLevel: 'strict',
+    }))
+    expect(mermaidMock.render).toHaveBeenCalledWith(expect.stringContaining('mermaid-diagram-'), source)
+    expect(wrapper.find('.mermaid-diagram svg[data-mermaid-test]').exists()).toBe(true)
+    expect(wrapper.find('.code-block-wrap').exists()).toBe(false)
+    expect(wrapper.find('pre').attributes('hidden')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('mermaid 渲染失败时保留原代码块并提供复制按钮', async () => {
+    mermaidMock.render.mockRejectedValueOnce(new Error('bad diagram'))
+    const wrapper = mountCodeBlocks('<pre><code class="language-mermaid">not valid mermaid</code></pre>', document.body)
+
+    await vi.waitFor(() => expect(wrapper.find('.code-block-wrap').exists()).toBe(true))
+
+    expect(wrapper.find('.mermaid-diagram').exists()).toBe(false)
+    expect(wrapper.find('.code-block-header').text()).toContain('mermaid')
+    expect(wrapper.find('button[data-copy-code]').exists()).toBe(true)
+    expect(wrapper.find('pre').attributes('hidden')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('mermaid 渲染结果在组件卸载后不会写入页面', async () => {
+    let resolveRender!: (value: { svg: string }) => void
+    mermaidMock.render.mockReturnValueOnce(new Promise((resolve) => {
+      resolveRender = resolve
+    }))
+    const wrapper = mountCodeBlocks('<pre><code class="language-mermaid">graph TD\n A-->B</code></pre>', document.body)
+    await vi.waitFor(() => expect(wrapper.find('.mermaid-diagram').exists()).toBe(true))
+
+    wrapper.unmount()
+    resolveRender({ svg: '<svg data-late-mermaid></svg>' })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(document.querySelector('[data-late-mermaid]')).toBeNull()
   })
 })
