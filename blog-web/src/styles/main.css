@@ -1,11 +1,18 @@
 :root {
-  --color-primary: #245edb;
-  --color-secondary: #194bb9;
+  --color-primary-rgb: 36 94 219;
+  --color-secondary-rgb: 25 75 185;
+  --glacier-secondary-rgb: 126 167 237;
+  --text-heading-rgb: 18 37 66;
+  --text-body-rgb: 54 72 98;
+  --text-muted-rgb: 96 113 138;
+  --color-primary: rgb(var(--color-primary-rgb));
+  --color-secondary: rgb(var(--color-secondary-rgb));
   --page-wash: linear-gradient(to bottom, #e3efff, #f5faff 300px, #fff 550px);
+  --page-base: #fff;
   --blue-spectrum: linear-gradient(110deg, #244ce4, #2176ff 65%, #10aeea);
-  --text-heading: #122542;
-  --text-body: #364862;
-  --text-muted: #60718a;
+  --text-heading: rgb(var(--text-heading-rgb));
+  --text-body: rgb(var(--text-body-rgb));
+  --text-muted: rgb(var(--text-muted-rgb));
   --line: #dee7f1;
   --serif: Georgia, "Times New Roman", "Songti SC", SimSun, serif;
   --ease-out-expo: cubic-bezier(.22, 1, .36, 1);
@@ -37,7 +44,7 @@ html {
 }
 
 body {
-  background: var(--page-wash) no-repeat white;
+  background: var(--page-wash) no-repeat var(--page-base);
   color: var(--text-body);
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   min-height: 100vh;

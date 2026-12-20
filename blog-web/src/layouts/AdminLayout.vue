@@ -3,6 +3,9 @@
     class="max-w-5xl mx-auto px-4 sm:px-6 min-h-dvh"
     :class="isLogin ? 'flex items-center justify-center' : 'py-6 sm:py-8'"
   >
+    <div v-if="isLogin" class="fixed top-4 right-4 z-40">
+      <ThemeToggle />
+    </div>
     <div v-if="!isLogin" class="w-full">
       <header
         class="border-b border-neutral-200 py-3 flex-wrap flex items-center justify-between gap-3 mb-9"
@@ -69,6 +72,7 @@
         </div>
 
         <div class="flex items-center gap-1 sm:gap-3">
+          <ThemeToggle />
           <RouterLink
             to="/"
             class="action action-sm action-quiet"
@@ -96,6 +100,7 @@ import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { runActiveLeaveGuard } from '../composables/useLeaveGuard'
+import ThemeToggle from '../components/ThemeToggle.vue'
 
 const route = useRoute()
 const router = useRouter()

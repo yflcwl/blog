@@ -8,6 +8,7 @@ import { useReaderStore } from '../stores/reader'
 import { lastListRoute } from '../stores/navigation'
 import { activeNav, LIST_ROUTES } from '../router/navState'
 import { projects } from '../data/projects'
+import ThemeToggle from './ThemeToggle.vue'
 
 const site = useSiteStore()
 const reader = useReaderStore()
@@ -77,6 +78,7 @@ async function saveNickname() {
       </nav>
 
       <div class="flex items-center gap-2 sm:gap-5 sm:ml-7 shrink-0">
+        <ThemeToggle />
         <button
           type="button"
           data-search-trigger

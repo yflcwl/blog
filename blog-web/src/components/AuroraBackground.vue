@@ -2,7 +2,7 @@
   <div class="aurora" :class="mode" aria-hidden="true">
     <div v-if="mode === 'home'" class="fibers">
       <GhostFibers
-        light-mode
+        :light-mode="!theme.isDark"
         glow-color="#2464e8"
         line-color="#1747c5"
         secondary-color="#00a6cd"
@@ -21,7 +21,7 @@
     </div>
     <GradientAscii
       v-else-if="mode === 'auth'"
-      light-mode
+      :light-mode="!theme.isDark"
       :colors="['#235ed8', '#f4faff', '#9edcff', '#439cfa']"
       :cell-size="mobile ? 16 : 18"
       :density=".72"
@@ -53,12 +53,14 @@
 import { defineAsyncComponent } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import ParticlesBg from './ParticlesBg.vue'
+import { useThemeStore } from '../stores/theme'
 
 // NXUI 官方组件按页面加载，源码与许可保留在 nxui 目录。
 const GhostFibers = defineAsyncComponent(() => import('./nxui/ghost-fibers/GhostFibers.vue'))
 const GradientAscii = defineAsyncComponent(() => import('./nxui/gradient-ascii/GradientAscii.vue'))
 
 defineProps<{ mode: 'home' | 'post' | 'auth' }>()
+const theme = useThemeStore()
 const mobile = useMediaQuery('(max-width: 640px)')
 </script>
 

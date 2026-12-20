@@ -1,5 +1,8 @@
 <template>
   <ReadingProgress v-if="route.name === 'post'" />
+  <div v-if="isAuthPage" class="fixed top-4 right-4 z-40">
+    <ThemeToggle />
+  </div>
   <NavBar v-if="!isAuthPage" />
   <main
     v-if="!isAuthPage"
@@ -22,6 +25,7 @@ import NavBar from '../components/NavBar.vue'
 import PageFooter from '../components/PageFooter.vue'
 import ReadingProgress from '../components/ReadingProgress.vue'
 import SearchModal from '../components/SearchModal.vue'
+import ThemeToggle from '../components/ThemeToggle.vue'
 
 const router = useRouter()
 const route = useRoute()

@@ -8,11 +8,11 @@ export default defineConfig({
       mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     },
     colors: {
-      glacierPrimary: '#245edb',
-      glacierSecondary: '#7ea7ed',
-      inkHeading: '#122542',
-      inkBody: '#364862',
-      inkMuted: '#60718a',
+      glacierPrimary: 'rgb(var(--color-primary-rgb))',
+      glacierSecondary: 'rgb(var(--glacier-secondary-rgb))',
+      inkHeading: 'rgb(var(--text-heading-rgb))',
+      inkBody: 'rgb(var(--text-body-rgb))',
+      inkMuted: 'rgb(var(--text-muted-rgb))',
     },
   },
 })
