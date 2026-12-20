@@ -13,3 +13,4 @@ blog-api/src/main/resources/application-prod.yml
 /docs/
 /AGENTS.md
 silent-descent/
+/.openidea/
