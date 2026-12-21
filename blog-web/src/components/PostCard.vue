@@ -3,16 +3,20 @@
     :to="{ name: 'post', params: { slug: post.slug } }"
     class="post-link group block py-6 sm:py-8 border-b border-slate-200"
   >
-    <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] text-inkMuted mb-2.5">
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-[13px] text-inkMuted mb-2.5">
       <span v-if="post.featured" class="text-glacierPrimary font-semibold shrink-0">置顶</span>
       <time v-if="post.publishedAt" :datetime="post.publishedAt" class="tabular-nums shrink-0">
         {{ formatDate(post.publishedAt) }}
       </time>
-      <span v-if="post.publishedAt" aria-hidden="true">·</span>
-      <span class="category truncate" :class="category.tone">{{ category.label }}</span>
-      <span v-if="extraTagCount > 0">+{{ extraTagCount }}</span>
+      <span v-if="post.publishedAt" aria-hidden="true" class="shrink-0">·</span>
+      <span
+        v-for="tag in categories"
+        :key="tag.label"
+        class="category whitespace-nowrap"
+        :class="tag.tone"
+      >{{ tag.label }}</span>
       <template v-if="post.readMinutes > 0">
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true" class="shrink-0">·</span>
         <span class="shrink-0">约 {{ post.readMinutes }} 分钟</span>
       </template>
     </div>
@@ -29,15 +33,14 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PostSummary } from '../api/posts'
-import { getCategoryBadge } from '../utils/categoryStyle'
+import { getCategoryBadges } from '../utils/categoryStyle'
 import { formatDate } from '../utils/formatDate'
 
 const props = defineProps<{
   post: PostSummary
 }>()
 
-const category = computed(() => getCategoryBadge(props.post.tags))
-const extraTagCount = computed(() => Math.max(0, (props.post.tags?.length ?? 0) - 1))
+const categories = computed(() => getCategoryBadges(props.post.tags))
 </script>
 
 <style scoped>

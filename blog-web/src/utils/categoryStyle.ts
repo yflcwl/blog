@@ -59,13 +59,25 @@ export function resolveCategoryTone(label: string): CategoryTone {
   return TONE_ORDER[hashLabel(normalized) % TONE_ORDER.length]
 }
 
-export function getCategoryBadge(tags: string[] | undefined): CategoryBadgeStyle {
-  const firstTag = tags?.find((t) => t.trim().length > 0)?.trim()
-  const label = firstTag || '随笔'
-  const tone = firstTag ? resolveCategoryTone(firstTag) : 'tiffany'
-  return {
-    label,
-    tone,
-    ...TONE_STYLES[tone],
+export function getCategoryBadges(tags: string[] | undefined): CategoryBadgeStyle[] {
+  const labels = (tags ?? []).map((tag) => tag.trim()).filter((tag) => tag.length > 0)
+  if (labels.length === 0) {
+    return [{
+      label: '随笔',
+      tone: 'tiffany',
+      ...TONE_STYLES.tiffany,
+    }]
   }
+  return labels.map((label) => {
+    const tone = resolveCategoryTone(label)
+    return {
+      label,
+      tone,
+      ...TONE_STYLES[tone],
+    }
+  })
+}
+
+export function getCategoryBadge(tags: string[] | undefined): CategoryBadgeStyle {
+  return getCategoryBadges(tags)[0]!
 }

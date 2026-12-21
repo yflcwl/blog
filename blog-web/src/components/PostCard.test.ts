@@ -37,14 +37,16 @@ describe('文章卡片', () => {
     expect(wrapper.text()).not.toContain('分钟')
   })
 
-  it('展示首个标签和其余标签数，无标签时回退为随笔', () => {
+  it('展示全部标签，无标签时回退为随笔', () => {
     const tagged = mount(PostCard, {
-      props: { post: { ...post, featured: true, tags: ['前端工程', 'Vue'] } },
+      props: { post: { ...post, featured: true, tags: ['前端工程', 'Vue', '设计'] } },
       global: { stubs },
     })
     expect(tagged.text()).toContain('置顶')
     expect(tagged.text()).toContain('前端工程')
-    expect(tagged.text()).toContain('+1')
+    expect(tagged.text()).toContain('Vue')
+    expect(tagged.text()).toContain('设计')
+    expect(tagged.text()).not.toContain('+')
 
     const untagged = mount(PostCard, {
       props: { post: { ...post, tags: [] } },

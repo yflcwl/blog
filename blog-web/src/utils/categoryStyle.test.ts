@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCategoryBadge, resolveCategoryTone } from './categoryStyle'
+import { getCategoryBadge, getCategoryBadges, resolveCategoryTone } from './categoryStyle'
 
 describe('分类胶囊配色映射', () => {
   it('技术类标签映射到冰川蓝', () => {
@@ -25,5 +25,12 @@ describe('分类胶囊配色映射', () => {
     const tone = resolveCategoryTone('摄影旅行')
     expect(['glacier', 'mint', 'tiffany']).toContain(tone)
     expect(resolveCategoryTone('摄影旅行')).toBe(tone)
+  })
+
+  it('为全部标签生成徽章并忽略空白标签', () => {
+    const badges = getCategoryBadges([' 前端工程 ', ' ', '视觉设计', '随笔'])
+
+    expect(badges.map((item) => item.label)).toEqual(['前端工程', '视觉设计', '随笔'])
+    expect(badges.map((item) => item.tone)).toEqual(['glacier', 'mint', 'tiffany'])
   })
 })
