@@ -1,6 +1,29 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
-import ElementPlus from 'element-plus'
+import {
+  ElAlert,
+  ElAvatar,
+  ElBacktop,
+  ElButton,
+  ElDialog,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElPagination,
+  ElRadioButton,
+  ElRadioGroup,
+  ElResult,
+  ElSelect,
+  ElSkeleton,
+  ElSwitch,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+} from 'element-plus'
 import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import App from './App.vue'
@@ -15,7 +38,32 @@ import { useThemeStore } from './stores/theme'
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
-app.use(ElementPlus)
+for (const component of [
+  ElAlert,
+  ElAvatar,
+  ElBacktop,
+  ElButton,
+  ElDialog,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElIcon,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElPagination,
+  ElRadioButton,
+  ElRadioGroup,
+  ElResult,
+  ElSelect,
+  ElSkeleton,
+  ElSwitch,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+]) {
+  app.use(component)
+}
 
 useThemeStore().init()
 // 站名、作者名等由后端配置提供，在首屏显示之前取回
